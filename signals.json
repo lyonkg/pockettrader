@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "signals": [
+    {
+      "id": "cqw-20261209114545-BTC-test",
+      "ts": "2026-12-09T11:45:45.777Z",
+      "asset": "BTC",
+      "side": "buy",
+      "price": 44669.8,
+      "reason": "TEST de bout en bout PocketTrader 1.2.0 (signal factice, ne pas suivre)",
+      "test": true
+    }
+  ],
+  "updatedAt": "2026-12-09T11:45:45.778Z"
+}
