@@ -10,5 +10,6 @@ export type TabParamList = {
   Portfolio: undefined;
   Watchlist: undefined;
   Orders: undefined;
+  RealOrders: undefined;
   Settings: undefined;
 };

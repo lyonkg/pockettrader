@@ -24,6 +24,24 @@ Older mirrors (may expire):
 
 > **Installing the APK:** Android asks you to confirm the install and to allow "install unknown apps" for your browser. iOS can't sideload apps without signing, so iPhone users should use the web link.
 
+## 🇫🇷 Nouveau en 1.2.0 : onglet « Ordres réels » — Kraken en mode SIMULÉ
+
+> **Mode papier uniquement : aucun ordre réel, aucun compte Kraken, aucune clé API nécessaires.**
+
+- **Onglet « Ordres réels »** (badge **SIMULÉ · KRAKEN**) : signaux de *Crypto Quantum Watch* en attente de confirmation, ordres exécutés (simulés) et ordres refusés / bloqués avec leur motif.
+- **Paires Kraken** : STRK/EUR, ALGO/EUR, XBT(BTC)/EUR. CKB est ignoré (non coté sur Kraken).
+- **Solde simulé** : 1 000 € de départ, positions STRK / ALGO / BTC valorisées aux prix publics Kraken (repli CoinGecko EUR, puis valeurs fixes hors ligne). Frais simulés 0,26 %.
+- **Limites** : 20 € max par ordre, 50 € max par jour, 5 ordres/jour, 15 min entre deux ordres sur un même actif, 2 % d'écart max entre prix du signal et prix Kraken. Baisser est libre ; relever au-delà de 20 €/50 € demande une confirmation explicite.
+- **Arrêt d'urgence** : un appui stoppe toute exécution, annule les ordres en attente et bloque les nouveaux signaux ; il reste actif (même après rechargement) jusqu'au réarmement manuel.
+- **Confirmation manuelle** par défaut ; le mode automatique est verrouillé dans cette version.
+- **Signaux** : flux public sans secret https://raw.githubusercontent.com/lyonkg/pockettrader/signals/signals.json, lu toutes les 60 s. Envoi : `node scripts/push-signal.mjs --asset BTC --side buy --price 44800 --reason "..."`.
+
+Détails (architecture, format, commande, chemin vers le réel) : [docs/KRAKEN_PAPER.md](docs/KRAKEN_PAPER.md).
+
+**Se connecter** : ouvrez https://lyonkg.github.io/pockettrader/ (iPhone : Safari → Partager → *Sur l'écran d'accueil* ; Mac : Safari → Fichier → *Ajouter au Dock*, ou Chrome → Installer), puis l'onglet **Ordres réels**. Aucune connexion Kraken n'est demandée.
+
+*English summary:* v1.2.0 adds a **Kraken paper-trading** tab ("Ordres réels"): Crypto Quantum Watch signals from a public keyless JSON feed become pending orders that you accept or refuse; a pure, unit-tested risk module enforces 20 €/order and 50 €/day (plus cooldown, orders/day and price-deviation checks); a persisted kill switch; balances valued at Kraken public prices (CORS allowed) with CoinGecko fallback. No real orders, no Kraken keys. See `docs/KRAKEN_PAPER.md`.
+
 ## Features
 
 - **Portfolio**: total value, today's P&L ($ and %), cash, buying power (cash minus open buy orders), holdings value, unrealized P&L, and total return against the $100,000 demo start. Each holding shows quantity, average cost, last price, market value, and P&L.
@@ -33,7 +51,8 @@ Older mirrors (may expire):
 - **Order history**: filter by All / Open / Filled / Other (cancelled or rejected).
 - **Settings**: switch between Mock and Live data, enter a Finnhub API key (stored on-device and always masked), see provider status and the last error, and reset the demo account. A header badge shows **LIVE DATA** (green), **MOCK** (grey), or **MOCK FALLBACK** (orange) when Live mode has to fall back.
 - **Persistence**: the account, orders, watchlist, and settings are saved with AsyncStorage (localStorage on web).
-- **Dark UI** with bottom tab navigation (Portfolio · Watchlist · Orders · Settings).
+- **Ordres réels (Kraken, SIMULÉ)**: see the section above and `docs/KRAKEN_PAPER.md`.
+- **Dark UI** with bottom tab navigation (Portfolio · Watchlist · Orders · Ordres réels · Settings).
 
 ## Architecture
 
@@ -52,11 +71,14 @@ src/
     orders.ts                Pure order engine: validate, place, fill, process open orders, cancel, summarize
     persist.ts               Schema-checked AsyncStorage loader
     AppContext.tsx           React context: quote stream, account state, AsyncStorage persistence
+  kraken/                    Kraken paper mode: risk.ts (pure limits), signals.ts (feed validation), paper.ts (engine),
+                             persist.ts (strict schema), prices.ts (Kraken/CoinGecko EUR), KrakenPaperContext.tsx
   components/                PriceChart, DataBadge, UI primitives
-  screens/                   Portfolio, Watchlist, Symbol, Trade, Orders, Settings
+  screens/                   Portfolio, Watchlist, Symbol, Trade, Orders, RealOrders (Ordres réels), Settings
 public/                      PWA: index.html template (meta/iOS tags, CSP), manifest.json, sw.js, icons
 proxy/                       Optional Node / Cloudflare Worker proxy (not deployed; keys stay server-side)
-scripts/                     host.sh, serve.js, pwa-postexport.js, make_source_zip.py, check-export-env.js
+docs/KRAKEN_PAPER.md         Kraken paper mode: architecture, signal format, push command, path to live
+scripts/                     push-signal.mjs (publish a signal), host.sh, serve.js, pwa-postexport.js, make_source_zip.py, check-export-env.js
 __tests__/                   Jest tests for the order engine, providers, HTTP helpers, and persistence
 ```
 
@@ -210,7 +232,7 @@ See `screenshots/` (390×844 phone viewport, taken with headless Chromium agains
 
 ## Limitations
 
-- Paper trading only: no brokerage, auth, or real orders. There are no fees and no market-hours rules, so stocks tick 24/7 in mock mode.
+- Paper trading only: no brokerage, auth, or real orders (the Kraken tab is SIMULÉ too: public prices only, no account, no keys). There are no fees and no market-hours rules, so stocks tick 24/7 in mock mode.
 - Today's P&L is measured against the previous close, including for positions opened today.
 - The live stock history is synthetic (see above). CoinGecko's free tier is rate-limited; the app throttles, caches, and falls back to mock when needed.
 - A Finnhub key entered in Settings is stored on the device. The public Pages build does not include any API key. An optional proxy is documented but not hosted here.

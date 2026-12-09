@@ -85,3 +85,20 @@ User request (verbatim):
 > Ajoute le support des vraies données de marché à PocketTrader. Par défaut, garde les données fictives/mock comme mode principal, mais implémente un commutateur facile (déjà présent dans les réglages) pour basculer vers de vraies données via CoinGecko (crypto) et Finnhub (actions). Gère le rate limiting, le fallback gracieux vers les données mock si l'API échoue ou si aucune clé n'est configurée, et affiche un indicateur clair dans l'UI quand on est en mode données réelles. Ajoute les instructions de configuration des clés API dans le README. Lance les tests et itère jusqu'à ce que tout fonctionne.
 
 Follow-up (audit, then publish with approval): targeted audit of bugs, security (client-side API keys, injection, AsyncStorage), rate limiting, mock/real inconsistencies; fix critical then major issues; optional backend proxy; publish v1.1.0. A later request asked for a Mac app build after v1.1.0.
+
+## 8. Kraken paper trading (SIMULÉ) + v1.2.0 (2026-12-09)
+
+User decisions (verbatim, relayed):
+
+> L'utilisateur a tranché : exchange = Kraken, montant max par ordre = 20 euros, plafond journalier = 50 euros, mode = simulé (paper trading) pour commencer. Finalise le déploiement de l'application PocketTrader avec ces paramètres, génère le lien de connexion/accès direct, et donne à l'utilisateur la marche à suivre complète pour se connecter et se connecter à son compte Kraken en mode simulé.
+
+> Le propriétaire a validé tes propositions : exchange Kraken, mode simulé pour commencer, montant maximum 20 € par ordre et 50 € par jour. Lance la mise en œuvre : installe l'extension Kraken en mode simulé, connecte les signaux de Crypto Quantum Watch au serveur, ajoute l'onglet Ordres réels, le solde, les réglages de limites et le bouton d'arrêt d'urgence dans PocketTrader. Fournis le lien de connexion à l'appli web une fois déployée, avec les instructions pour s'y connecter.
+
+Implementation brief: Kraken PAPER mode only (no real orders, no Kraken account or keys); pairs STRK/EUR, ALGO/EUR, XBT/EUR (CKB dropped, not listed on Kraken); "Ordres réels" tab with pending / executed / refused-blocked orders and reasons; simulated EUR + STRK/ALGO/BTC balance at Kraken public prices with CoinGecko fallback; pure unit-tested risk module (20 €/order, 50 €/day, cooldown, orders/day, price deviation; raising above 20/50 needs explicit confirmation); persisted kill switch; manual confirmation by default, auto mode locked; keyless signal channel (public JSON feed + `scripts/push-signal.mjs`); strict persistence; docs/KRAKEN_PAPER.md; tests, web export, deploy, Release v1.2.0.
+
+Steps:
+1. Installed kraken-cli 0.5.1 (official x86_64 Linux release, SHA-256 verified) into `/home/box/bin`; `kraken ticker XBTEUR` OK; created paper workspace `pockettrader` (1 000 EUR) and placed a paper buy of 0.0003 BTC (≈ 13.45 €, within limits).
+2. Checked CORS: `api.kraken.com/0/public/Ticker` answers simple GETs with `Access-Control-Allow-Origin` reflecting the origin, so the PWA reads Kraken prices directly (CoinGecko EUR as fallback). Added both hosts to the CSP `connect-src`.
+3. Signal channel: dedicated `signals` branch, `signals.json` served by raw.githubusercontent.com (CORS `*`, max-age 300). `scripts/push-signal.mjs` validates and writes through `gh api` (Contents API).
+4. Pure modules in `src/kraken/` (risk, signals, paper engine, persist, prices) + React context + `RealOrdersScreen`; 3 new Jest suites.
+5. End-to-end test: pushed a signal marked `test: true`, verified it appears as pending in the deployed app.

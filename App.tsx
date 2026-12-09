@@ -10,6 +10,8 @@ import PortfolioScreen from './src/screens/PortfolioScreen';
 import WatchlistScreen from './src/screens/WatchlistScreen';
 import OrdersScreen from './src/screens/OrdersScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import RealOrdersScreen from './src/screens/RealOrdersScreen';
+import { KrakenPaperProvider } from './src/kraken/KrakenPaperContext';
 import SymbolScreen from './src/screens/SymbolScreen';
 import TradeScreen from './src/screens/TradeScreen';
 import { DataBadge } from './src/components/DataBadge';
@@ -25,11 +27,19 @@ const theme = {
   colors: { ...DarkTheme.colors, background: colors.bg, card: colors.card, text: colors.text, border: colors.border, primary: colors.accent },
 };
 
-const ICONS: Record<keyof TabParamList, string> = { Portfolio: '◔', Watchlist: '☆', Orders: '≡', Settings: '⚙' };
+const ICONS: Record<keyof TabParamList, string> = { Portfolio: '◔', Watchlist: '☆', Orders: '≡', RealOrders: '⚡', Settings: '⚙' };
 
 function ModeBadge() {
   const { settings, quotes } = useApp();
   return <DataBadge info={describeDataMode(settings.provider, quotes)} style={{ marginRight: 12 }} />;
+}
+
+function SimuleBadge() {
+  return (
+    <View style={styles.simule} accessibilityLabel="SIMULÉ">
+      <Text style={styles.simuleText}>SIMULÉ · KRAKEN</Text>
+    </View>
+  );
 }
 
 function Tabs() {
@@ -57,6 +67,11 @@ function Tabs() {
       <Tab.Screen name="Portfolio" component={PortfolioScreen} />
       <Tab.Screen name="Watchlist" component={WatchlistScreen} />
       <Tab.Screen name="Orders" component={OrdersScreen} />
+      <Tab.Screen
+        name="RealOrders"
+        component={RealOrdersScreen}
+        options={{ title: 'Ordres réels', tabBarLabel: 'Ordres réels', headerRight: () => <SimuleBadge /> }}
+      />
       <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
@@ -109,10 +124,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <View style={styles.fill}>
-          <StatusBar style="light" />
-          <Root />
-        </View>
+        <KrakenPaperProvider>
+          <View style={styles.fill}>
+            <StatusBar style="light" />
+            <Root />
+          </View>
+        </KrakenPaperProvider>
       </AppProvider>
     </SafeAreaProvider>
   );
@@ -124,5 +141,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 50, left: 16, right: 16, backgroundColor: colors.accent, borderRadius: 12, padding: 14,
     shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, elevation: 6,
   },
+  simule: { marginRight: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: 'rgba(245,158,11,0.18)' },
+  simuleText: { color: colors.yellow, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   noticeText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
 });

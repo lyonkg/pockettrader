@@ -1,0 +1,94 @@
+/** Kraken paper-trading (SIMULÉ) domain types. No secrets, no real orders. */
+
+export type PaperAsset = 'STRK' | 'ALGO' | 'BTC';
+export const PAPER_ASSETS: PaperAsset[] = ['STRK', 'ALGO', 'BTC'];
+
+export type SignalSide = 'buy' | 'sell';
+
+/** A trading signal published by Crypto Quantum Watch on the public feed. Contains no secrets. */
+export interface Signal {
+  id: string;
+  ts: number; // ms epoch
+  asset: PaperAsset;
+  side: SignalSide;
+  price: number; // EUR reference price from the signal
+  reason: string;
+  amountEur?: number; // optional requested notional, always capped by the risk limits
+  test?: boolean; // test signal (end-to-end check)
+}
+
+/** Kraken spot pair metadata (from `kraken pairs`, Dec 2026). */
+export interface PairInfo {
+  asset: PaperAsset;
+  pair: string; // Kraken altname
+  tickerKey: string; // key in /0/public/Ticker result
+  orderMin: number; // minimum volume
+  lotDecimals: number;
+  coingeckoId: string;
+  name: string;
+}
+
+export const PAIRS: Record<PaperAsset, PairInfo> = {
+  STRK: { asset: 'STRK', pair: 'STRKEUR', tickerKey: 'STRKEUR', orderMin: 200, lotDecimals: 5, coingeckoId: 'starknet', name: 'Starknet' },
+  ALGO: { asset: 'ALGO', pair: 'ALGOEUR', tickerKey: 'ALGOEUR', orderMin: 41, lotDecimals: 8, coingeckoId: 'algorand', name: 'Algorand' },
+  BTC: { asset: 'BTC', pair: 'XBTEUR', tickerKey: 'XXBTZEUR', orderMin: 0.00006, lotDecimals: 8, coingeckoId: 'bitcoin', name: 'Bitcoin' },
+};
+
+export type PriceSource = 'kraken' | 'coingecko' | 'mock';
+
+export interface PaperPrice {
+  price: number; // last
+  ask?: number;
+  bid?: number;
+  source: PriceSource;
+  at: number;
+}
+
+export type PaperPrices = Partial<Record<PaperAsset, PaperPrice>>;
+
+export interface RiskLimits {
+  maxPerOrderEur: number;
+  maxPerDayEur: number;
+  maxOrdersPerDay: number;
+  cooldownMin: number; // minutes between executed orders on the same asset
+  maxDeviationPct: number; // max gap between signal price and market price
+}
+
+export type PaperOrderStatus = 'pending' | 'executed' | 'refused' | 'blocked' | 'cancelled';
+
+export interface PaperOrder {
+  id: string;
+  signalId: string;
+  asset: PaperAsset;
+  side: SignalSide;
+  signalPrice: number;
+  amountEur: number; // requested notional
+  reason: string; // signal reason
+  test?: boolean;
+  status: PaperOrderStatus;
+  createdAt: number;
+  decidedAt?: number;
+  statusReason?: string; // why refused / blocked / cancelled
+  fillPrice?: number;
+  volume?: number;
+  feeEur?: number;
+  costEur?: number; // executed notional (excluding fee)
+}
+
+export interface KillSwitch {
+  active: boolean;
+  since?: number;
+}
+
+export type ExecutionMode = 'manual' | 'auto';
+
+export interface PaperState {
+  version: 1;
+  cashEur: number;
+  holdings: Record<PaperAsset, number>;
+  orders: PaperOrder[];
+  limits: RiskLimits;
+  killSwitch: KillSwitch;
+  mode: ExecutionMode; // 'auto' is locked in this version
+  seenSignalIds: string[];
+}
