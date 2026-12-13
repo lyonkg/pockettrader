@@ -102,3 +102,11 @@ Steps:
 3. Signal channel: dedicated `signals` branch, `signals.json` served by raw.githubusercontent.com (CORS `*`, max-age 300). `scripts/push-signal.mjs` validates and writes through `gh api` (Contents API).
 4. Pure modules in `src/kraken/` (risk, signals, paper engine, persist, prices) + React context + `RealOrdersScreen`; 3 new Jest suites.
 5. End-to-end test: pushed a signal marked `test: true`, verified it appears as pending in the deployed app.
+
+## 9. Kraken Pro bridge server + Mode Simulé / Réel + v1.3.0 (2026-12-13)
+
+User request (verbatim, relayed from a voice call):
+
+> Déploie le serveur intermédiaire Kraken pour PocketTrader depuis le workspace : un petit serveur qui stocke la clé publique et la clé privée Kraken Pro (permissions lecture et trading uniquement, jamais les retraits), expose une API locale que la PWA PocketTrader pourra appeler, et documente dans le README comment l'utilisateur (sur Mac, utilisateur lyonkg) le lance et le garde actif. Inclus les étapes pour créer les clés API sur Kraken Pro avec les bonnes permissions, et un mode bascule simulé/réel facile dans l'app. Poste le statut et les instructions dans le chat.
+
+Implementation brief: zero-dependency Node ESM bridge in `server/` (index, krakenClient with HMAC-SHA512 signing and monotonic ms nonce, server-side risk mirroring `src/kraken/risk.ts`: 20 €/order, 50 €/day, 5 orders/day, 15 min cooldown, pairs XXBTZEUR/ALGOEUR/STRKEUR only, CKB rejected, persisted kill switch and audit log in `server/data/state.json`, config from `server/.env`); endpoints `/health`, `/balance`, `/orders`, `/order` (validateOnly → Kraken `validate=true`), `/kill-switch` (live → CancelAll); Bearer token auth; macOS LaunchAgent + install script; app: Mode Simulé / Mode Réel switch, persisted bridge URL + masked token, « Tester la connexion », orders sent to `POST /order` in Mode Réel with mandatory manual confirmation, kill switch mirrored to the server; CSP `connect-src` allows `https:` for HTTPS tunnels; docs/KRAKEN_BRIDGE.md; Node test suite for the server + Jest suite for the app client; deploy v1.3.0.

@@ -24,6 +24,31 @@ Older mirrors (may expire):
 
 > **Installing the APK:** Android asks you to confirm the install and to allow "install unknown apps" for your browser. iOS can't sideload apps without signing, so iPhone users should use the web link.
 
+## 🇫🇷 Nouveau en 1.3.0 : Mode Réel via votre serveur Kraken Pro (Mac)
+
+> Par défaut rien ne change : l'onglet **Ordres réels** reste en **Mode Simulé** et fonctionne sans serveur.
+
+- **Commutateur Mode Simulé / Mode Réel (Serveur Kraken)** dans l'onglet **Ordres réels**, badges **SIMULÉ** / **RÉEL (SERVEUR KRAKEN)**.
+- **Serveur passerelle local** (`server/`, Node.js sans dépendance) : vos clés Kraken Pro restent dans `server/.env` sur votre Mac ; l'app n'a qu'un **jeton local** (« Jeton du serveur local — jamais vos clés Kraken »).
+- **Tester la connexion** : état connecté/hors ligne, mode du serveur (`paper`/`live`), clés configurées, solde EUR Kraken.
+- Limites ré-appliquées côté serveur : 20 €/ordre, 50 €/jour, 5 ordres/jour, 15 min/actif, paires XXBTZEUR / ALGOEUR / STRKEUR (CKB refusé), arrêt d'urgence (+ `CancelAll` Kraken en live), journal d'audit.
+- Test sans risque : `BRIDGE_MODE=paper` (défaut) et `validateOnly` (Kraken `validate=true`) avant `BRIDGE_MODE=live`.
+
+**Démarrage rapide (Mac)** :
+
+```bash
+git clone https://github.com/lyonkg/pockettrader.git ~/pockettrader && cd ~/pockettrader   # ou: cd ~/pockettrader && git pull
+cp server/.env.example server/.env && chmod 600 server/.env
+node server/index.mjs --gen-token     # → BRIDGE_TOKEN
+open -e server/.env                   # BRIDGE_TOKEN, KRAKEN_API_KEY, KRAKEN_API_SECRET (BRIDGE_MODE=paper)
+npm run server                        # http://127.0.0.1:8787
+./server/install-mac-service.sh       # le garder actif (LaunchAgent)
+```
+
+iPhone : `cloudflared tunnel --url http://127.0.0.1:8787` puis collez l'URL `https://…trycloudflare.com` dans l'app. Clé Kraken Pro : **Query Funds, Query Open Orders & Trades, Query Closed Orders & Trades, Create & Modify Orders, Cancel/Close Orders** — jamais **Withdraw Funds**. Guide complet : [docs/KRAKEN_BRIDGE.md](docs/KRAKEN_BRIDGE.md).
+
+*English summary:* v1.3.0 adds an optional zero-dependency local Kraken bridge server (`server/`, `npm run server`) holding the Kraken API keys on the user's Mac, with server-side risk limits, kill switch and audit log, plus a Simulé / Réel switch in the app. Default stays simulated.
+
 ## 🇫🇷 Nouveau en 1.2.0 : onglet « Ordres réels » — Kraken en mode SIMULÉ
 
 > **Mode papier uniquement : aucun ordre réel, aucun compte Kraken, aucune clé API nécessaires.**
@@ -51,7 +76,7 @@ Détails (architecture, format, commande, chemin vers le réel) : [docs/KRAKEN_P
 - **Order history**: filter by All / Open / Filled / Other (cancelled or rejected).
 - **Settings**: switch between Mock and Live data, enter a Finnhub API key (stored on-device and always masked), see provider status and the last error, and reset the demo account. A header badge shows **LIVE DATA** (green), **MOCK** (grey), or **MOCK FALLBACK** (orange) when Live mode has to fall back.
 - **Persistence**: the account, orders, watchlist, and settings are saved with AsyncStorage (localStorage on web).
-- **Ordres réels (Kraken, SIMULÉ)**: see the section above and `docs/KRAKEN_PAPER.md`.
+- **Ordres réels (Kraken, SIMULÉ / RÉEL via local bridge)**: see the sections above, `docs/KRAKEN_PAPER.md` and `docs/KRAKEN_BRIDGE.md`.
 - **Dark UI** with bottom tab navigation (Portfolio · Watchlist · Orders · Ordres réels · Settings).
 
 ## Architecture

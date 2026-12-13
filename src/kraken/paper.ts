@@ -1,6 +1,6 @@
 /** Pure paper-trading engine (SIMULÉ). No network, no keys, no real orders. */
 import { checkOrder, DEFAULT_LIMITS } from './risk';
-import { PAIRS, PaperAsset, PaperOrder, PaperPrices, PaperState, Signal } from './types';
+import { OrderVenue, PAIRS, PaperAsset, PaperOrder, PaperPrices, PaperState, Signal } from './types';
 
 export const PAPER_START_EUR = 1000;
 /** Kraken Starter taker fee, same default as `kraken paper`. */
@@ -165,4 +165,45 @@ export function valuePaper(state: PaperState, prices: PaperPrices): PaperValuati
     return { asset, qty, price, valueEur };
   });
   return { cashEur: state.cashEur, positions, totalEur: total, complete };
+}
+
+/** Block a pending order with a reason (used by Mode Réel when the bridge server rejects it). */
+export function blockPending(state: PaperState, id: string, now: number, reason: string): DecisionResult {
+  const o = state.orders.find((x) => x.id === id);
+  if (!o) return { state, error: 'Ordre introuvable' };
+  if (o.status !== 'pending') return { state, order: o, error: 'Ordre déjà traité' };
+  return block(state, o, now, reason);
+}
+
+export interface BridgeFill {
+  venue: Exclude<OrderVenue, 'simule'>;
+  price: number;
+  volume: number;
+  costEur: number;
+  feeEur?: number;
+  txid?: string[];
+  message?: string;
+}
+
+/**
+ * Mode Réel: record an order executed by the bridge server. The local simulated wallet (cash/holdings)
+ * is NOT touched; the order still counts toward the local daily limits and cooldown.
+ */
+export function markBridgeExecuted(state: PaperState, id: string, fill: BridgeFill, now: number): DecisionResult {
+  const o = state.orders.find((x) => x.id === id);
+  if (!o) return { state, error: 'Ordre introuvable' };
+  if (o.status !== 'pending') return { state, order: o, error: 'Ordre déjà traité' };
+  const done: PaperOrder = {
+    ...o,
+    status: 'executed',
+    decidedAt: now,
+    fillPrice: fill.price,
+    volume: fill.volume,
+    costEur: round2(fill.costEur),
+    feeEur: fill.feeEur != null ? Math.round(fill.feeEur * 1e4) / 1e4 : 0,
+    venue: fill.venue,
+    statusReason: (fill.message ?? (fill.venue === 'reel' ? 'Ordre réel transmis à Kraken' : 'Simulé par le serveur (mode paper)')).slice(0, 300),
+  };
+  if (fill.txid && fill.txid.length) done.txid = fill.txid.join(',').slice(0, 120);
+  return { state: replaceOrder(state, done), order: done };
 }

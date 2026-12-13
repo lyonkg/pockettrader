@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent macOS : garde le serveur passerelle Kraken de PocketTrader actif.
+  Modèle : __NODE__ et __REPO__ sont remplacés par server/install-mac-service.sh.
+  Installation manuelle : remplacez-les puis copiez ce fichier dans ~/Library/LaunchAgents/
+  et lancez : launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.lyonkg.pockettrader-bridge.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.lyonkg.pockettrader-bridge</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__NODE__</string>
+    <string>__REPO__/server/index.mjs</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__REPO__</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__REPO__/server/data/bridge.log</string>
+  <key>StandardErrorPath</key>
+  <string>__REPO__/server/data/bridge.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+</dict>
+</plist>

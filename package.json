@@ -1,6 +1,6 @@
 {
   "name": "pocket-trader",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
@@ -37,7 +37,9 @@
     "export:web": "node scripts/check-export-env.js && expo export -p web && node scripts/pwa-postexport.js",
     "serve:web": "node scripts/serve.js",
     "host": "bash scripts/host.sh",
-    "zip:source": "python3 scripts/make_source_zip.py"
+    "zip:source": "python3 scripts/make_source_zip.py",
+    "server": "node server/index.mjs",
+    "test:server": "node --test server/__tests__/*.test.mjs"
   },
   "private": true,
   "jest": {
@@ -45,7 +47,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/dist/",
-      "/android/"
+      "/android/",
+      "/server/"
     ]
   }
 }

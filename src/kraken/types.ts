@@ -73,7 +73,13 @@ export interface PaperOrder {
   volume?: number;
   feeEur?: number;
   costEur?: number; // executed notional (excluding fee)
+  /** Where the order was executed: local simulation (default), bridge server in paper mode, or real Kraken (v1.3.0). */
+  venue?: OrderVenue;
+  txid?: string; // Kraken transaction id(s) for real orders
 }
+
+export type OrderVenue = 'simule' | 'serveur-paper' | 'reel';
+export const ORDER_VENUES: OrderVenue[] = ['simule', 'serveur-paper', 'reel'];
 
 export interface KillSwitch {
   active: boolean;

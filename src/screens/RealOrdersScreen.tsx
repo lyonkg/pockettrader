@@ -5,6 +5,7 @@ import { useKrakenPaper } from '../kraken/KrakenPaperContext';
 import { PAPER_START_EUR, valuePaper } from '../kraken/paper';
 import { CONFIRM_ABOVE, LABELS, usageForDay } from '../kraken/risk';
 import { SIGNAL_FEED_URL } from '../kraken/config';
+import { DEFAULT_BRIDGE_URL, maskToken } from '../kraken/bridge';
 import { PaperOrder, PriceSource, RiskLimits } from '../kraken/types';
 import { colors } from '../theme';
 
@@ -50,6 +51,8 @@ function OrderRow({ o, onAccept, onRefuse }: { o: PaperOrder; onAccept?: () => v
       <View style={styles.orderHead}>
         <Text style={[styles.bold, { color: sideColor }]}>{o.side === 'buy' ? 'ACHAT' : 'VENTE'} {o.asset}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
+          {o.venue === 'reel' ? <Badge label="RÉEL" color={colors.red} /> : null}
+          {o.venue === 'serveur-paper' ? <Badge label="SERVEUR · PAPER" color={colors.accent} /> : null}
           {o.test ? <Badge label="TEST" color={colors.accent} /> : null}
           <Text style={styles.muted}>{fmtTime(o.createdAt)}</Text>
         </View>
@@ -62,6 +65,9 @@ function OrderRow({ o, onAccept, onRefuse }: { o: PaperOrder; onAccept?: () => v
         <Text style={styles.body}>
           Exécuté : {fmtVol(o.volume ?? 0)} {o.asset} à {fmtPrice(o.fillPrice)} = {fmtEur(o.costEur)} (frais {fmtEur(o.feeEur, 4)})
         </Text>
+      ) : null}
+      {o.status === 'executed' && o.venue && o.venue !== 'simule' && o.statusReason ? (
+        <Text style={styles.muted} numberOfLines={3}>{o.statusReason}{o.txid ? ' · txid ' + o.txid : ''}</Text>
       ) : null}
       {o.statusReason && o.status !== 'executed' ? (
         <Text style={[styles.reason, { color: o.status === 'refused' ? colors.muted : colors.yellow }]}>Motif : {o.statusReason}</Text>
@@ -84,6 +90,14 @@ export default function RealOrdersScreen() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(k.bridge.bridgeUrl);
+  const [tokenDraft, setTokenDraft] = useState('');
+  const [bridgeMsg, setBridgeMsg] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  useEffect(() => setUrlDraft(k.bridge.bridgeUrl), [k.bridge.bridgeUrl]);
+  const reel = k.bridge.mode === 'reel';
+  const bs = k.bridgeStatus;
   useEffect(() => {
     setDraft(Object.fromEntries(LIMIT_KEYS.map((key) => [key, String(state.limits[key]).replace('.', ',')])));
   }, [state.limits]);
@@ -117,14 +131,147 @@ export default function RealOrdersScreen() {
     setMsg('Limites enregistrées.');
   };
 
+  const saveBridge = () => {
+    const err = k.saveBridgeSettings({ bridgeUrl: urlDraft, ...(tokenDraft.trim() ? { bridgeToken: tokenDraft } : {}) });
+    if (err) return setBridgeMsg(err);
+    setTokenDraft('');
+    setBridgeMsg('Réglages du serveur enregistrés sur cet appareil.');
+  };
+  const testConn = async () => {
+    setTesting(true);
+    const st = await k.testConnection();
+    setTesting(false);
+    setBridgeMsg(st.state === 'online' ? 'Serveur connecté.' : st.error ?? 'Serveur hors ligne.');
+  };
+  const switchMode = (m: 'simule' | 'reel') => {
+    if (m === k.bridge.mode) return;
+    if (m === 'simule') return k.setTradingMode('simule');
+    confirmFr(
+      'Passer en Mode Réel ?',
+      "Les ordres que vous accepterez seront envoyés à votre serveur Kraken local (Mac). Si le serveur est en BRIDGE_MODE=live, ce sont de VRAIS ordres sur votre compte Kraken Pro (limites 20 €/ordre, 50 €/jour). La confirmation manuelle reste obligatoire.",
+      'Activer',
+      () => k.setTradingMode('reel'),
+    );
+  };
+  const acceptPending = (o: PaperOrder) => {
+    if (!reel) {
+      const err = k.accept(o.id);
+      if (err) info('Ordre non exécuté', err);
+      return;
+    }
+    const live = bs.health?.mode === 'live';
+    confirmFr(
+      live ? 'Envoyer un ordre RÉEL ?' : 'Envoyer au serveur Kraken ?',
+      (o.side === 'buy' ? 'ACHAT ' : 'VENTE ') + o.asset + ' pour ' + fmtEur(o.amountEur) + ' au marché.\n' +
+        (live ? 'Le serveur est en mode LIVE : cet ordre sera passé sur votre compte Kraken Pro.' : 'Dernier état connu du serveur : ' + (bs.health ? 'mode paper (simulation côté serveur)' : 'non testé') + '.'),
+      'Envoyer',
+      async () => {
+        setSending(o.id);
+        const r = await k.acceptReal(o.id);
+        setSending(null);
+        if (r.error) info('Ordre non exécuté', r.error);
+        else if (r.message) info('Serveur Kraken', r.message);
+      },
+    );
+  };
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ padding: 16, gap: 14 }} testID="real-orders-screen">
-      <View style={styles.banner} testID="paper-banner">
-        <Badge label="SIMULÉ" color={colors.yellow} testID="simule-badge" />
-        <Text style={styles.bannerText}>
-          Mode papier Kraken : aucun ordre réel, aucun compte ni clé Kraken nécessaires. Prix réels Kraken, exécution simulée.
-        </Text>
+      {reel ? (
+        <View style={[styles.banner, styles.bannerReal]} testID="real-banner">
+          <Badge label="RÉEL (SERVEUR KRAKEN)" color={colors.red} testID="reel-badge" />
+          <Text style={styles.bannerText}>
+            Les ordres acceptés partent vers votre serveur Kraken local ({k.bridge.bridgeUrl}).
+            {bs.health ? (bs.health.mode === 'live' ? ' Serveur en mode LIVE : ordres réels.' : ' Serveur en mode paper : simulation côté serveur.') : ' Testez la connexion ci-dessous.'}
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.banner} testID="paper-banner">
+          <Badge label="SIMULÉ" color={colors.yellow} testID="simule-badge" />
+          <Text style={styles.bannerText}>
+            Mode papier Kraken : aucun ordre réel, aucun compte ni clé Kraken nécessaires. Prix réels Kraken, exécution simulée.
+          </Text>
+        </View>
+      )}
+
+      <View style={styles.segment} testID="mode-switch">
+        <Pressable
+          onPress={() => switchMode('simule')}
+          style={[styles.segBtn, !reel && { backgroundColor: colors.yellow + '33', borderColor: colors.yellow }]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !reel }}
+          testID="mode-simule"
+        >
+          <Text style={[styles.segText, !reel && { color: colors.yellow }]}>Mode Simulé</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => switchMode('reel')}
+          style={[styles.segBtn, reel && { backgroundColor: colors.red + '33', borderColor: colors.red }]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: reel }}
+          testID="mode-reel"
+        >
+          <Text style={[styles.segText, reel && { color: colors.red }]}>Mode Réel (Serveur Kraken)</Text>
+        </Pressable>
       </View>
+
+      <Card>
+        <View style={styles.orderHead}>
+          <Text style={styles.cardTitle}>Serveur Kraken local</Text>
+          <Badge
+            label={bs.state === 'online' ? 'CONNECTÉ' : bs.state === 'offline' ? 'HORS LIGNE' : 'NON TESTÉ'}
+            color={bs.state === 'online' ? colors.green : bs.state === 'offline' ? colors.red : colors.muted}
+            testID="bridge-state"
+          />
+        </View>
+        <Text style={styles.muted}>Adresse du serveur (Mac : {DEFAULT_BRIDGE_URL} · iPhone : URL https du tunnel)</Text>
+        <TextInput
+          style={styles.wideInput}
+          value={urlDraft}
+          onChangeText={setUrlDraft}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          placeholder={DEFAULT_BRIDGE_URL}
+          placeholderTextColor={colors.muted}
+          testID="bridge-url"
+        />
+        <Text style={[styles.muted, { marginTop: 8 }]}>Jeton du serveur local — jamais vos clés Kraken (actuel : {maskToken(k.bridge.bridgeToken)})</Text>
+        <TextInput
+          style={styles.wideInput}
+          value={tokenDraft}
+          onChangeText={setTokenDraft}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          placeholder={k.bridge.bridgeToken ? 'Laisser vide pour garder le jeton actuel' : 'Collez BRIDGE_TOKEN (server/.env)'}
+          placeholderTextColor={colors.muted}
+          testID="bridge-token"
+        />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <Button title="Enregistrer" color={colors.border} onPress={saveBridge} style={{ flex: 1, paddingVertical: 10 }} testID="bridge-save" />
+          <Button title={testing ? 'Test…' : 'Tester la connexion'} onPress={testConn} style={{ flex: 1, paddingVertical: 10 }} testID="bridge-test" />
+        </View>
+        {bs.health ? (
+          <View style={{ marginTop: 8 }}>
+            <Row label="Mode du serveur" value={bs.health.mode === 'live' ? 'live (ordres réels)' : 'paper (simulation)'} valueStyle={{ color: bs.health.mode === 'live' ? colors.red : colors.yellow }} />
+            <Row label="Clés Kraken" value={bs.health.krakenConfigured ? 'configurées' : 'non configurées'} />
+            <Row label="Arrêt d'urgence serveur" value={bs.health.killSwitch?.active ? 'ACTIF' : 'inactif'} />
+            <Row label="Limites serveur" value={fmtEur(bs.health.limits?.maxOrderEur, 0) + ' / ordre · ' + fmtEur(bs.health.limits?.maxDailyEur, 0) + ' / jour'} />
+            <Row label="Utilisé aujourd'hui (serveur)" value={fmtEur(bs.health.dailySpentEur) + ' · ' + bs.health.dailyOrdersCount + ' ordre(s)'} />
+            {bs.krakenBalanceEur != null ? <Row label="Solde EUR Kraken" value={fmtEur(bs.krakenBalanceEur)} /> : null}
+            {bs.balanceEur != null && bs.balanceSimulated ? <Row label="Solde EUR (simulé serveur)" value={fmtEur(bs.balanceEur)} /> : null}
+            {bs.balanceError ? <Text style={styles.reason}>{bs.balanceError}</Text> : null}
+            <Text style={styles.muted}>Version serveur {bs.health.version} · testé {fmtTime(bs.checkedAt)}</Text>
+          </View>
+        ) : null}
+        {bs.state === 'offline' && bs.error ? <Text style={styles.reason}>{bs.error}</Text> : null}
+        {bridgeMsg ? <Text style={[styles.body, { marginTop: 8 }]} testID="bridge-msg">{bridgeMsg}</Text> : null}
+        {k.bridgeMessage ? <Text style={[styles.muted, { marginTop: 4 }]}>{k.bridgeMessage}</Text> : null}
+        <Text style={[styles.muted, { marginTop: 6 }]}>
+          Les clés API Kraken restent uniquement dans server/.env sur votre Mac. Guide : docs/KRAKEN_BRIDGE.md.
+        </Text>
+      </Card>
 
       {ks ? (
         <Card style={{ borderColor: colors.red, backgroundColor: 'rgba(239,68,68,0.12)' }}>
@@ -145,7 +292,8 @@ export default function RealOrdersScreen() {
           onPress={() =>
             confirmFr(
               "Arrêt d'urgence",
-              "Stopper toute exécution et annuler les ordres en attente ? Il restera actif jusqu'à réarmement manuel.",
+              "Stopper toute exécution et annuler les ordres en attente ? Il restera actif jusqu'à réarmement manuel." +
+                (reel ? ' Le serveur Kraken sera aussi stoppé et, en mode live, vos ordres Kraken ouverts annulés (CancelAll).' : ''),
               'Arrêter',
               k.killSwitchOn,
             )
@@ -182,8 +330,8 @@ export default function RealOrdersScreen() {
         <Row label="Confirmation manuelle" value="Activée" valueStyle={{ color: colors.green }} />
         <Row label="Automatique" value="🔒 Verrouillé" valueStyle={{ color: colors.muted }} />
         <Text style={styles.muted}>
-          Chaque signal devient un ordre en attente que vous acceptez ou refusez. Le mode automatique reste verrouillé tant que le
-          mode simulé n'a pas été validé sur la durée et qu'aucun serveur sécurisé (clés trade-only, sans retrait) n'existe.
+          Chaque signal devient un ordre en attente que vous acceptez ou refusez. Le mode automatique reste verrouillé, y compris en
+          Mode Réel : chaque ordre envoyé au serveur Kraken demande votre confirmation.
         </Text>
       </Card>
 
@@ -214,10 +362,7 @@ export default function RealOrdersScreen() {
           <OrderRow
             key={o.id}
             o={o}
-            onAccept={() => {
-              const err = k.accept(o.id);
-              if (err) info('Ordre non exécuté', err);
-            }}
+            onAccept={() => (sending ? undefined : acceptPending(o))}
             onRefuse={() => k.refuse(o.id)}
           />
         ))
@@ -260,7 +405,11 @@ export default function RealOrdersScreen() {
         testID="reset-paper"
       />
       <Text style={styles.footer} selectable>Flux de signaux : {SIGNAL_FEED_URL}</Text>
-      <Text style={styles.footer}>Simulation uniquement. Aucune connexion à un compte Kraken. Pas un conseil en investissement.</Text>
+      <Text style={styles.footer}>
+        {reel
+          ? 'Mode Réel : ordres transmis à votre serveur Kraken local, limites ré-appliquées par le serveur. Pas un conseil en investissement.'
+          : 'Mode Simulé : aucune connexion à un compte Kraken. Pas un conseil en investissement.'}
+      </Text>
     </ScrollView>
   );
 }
@@ -270,6 +419,16 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12,
     backgroundColor: 'rgba(245,158,11,0.10)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.4)',
+  },
+  bannerReal: { backgroundColor: 'rgba(239,68,68,0.10)', borderColor: 'rgba(239,68,68,0.5)' },
+  segment: { flexDirection: 'row', gap: 8 },
+  segBtn: {
+    flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center',
+  },
+  segText: { color: colors.muted, fontWeight: '700', fontSize: 13 },
+  wideInput: {
+    backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10,
+    borderWidth: 1, borderColor: colors.border, marginTop: 4,
   },
   bannerText: { color: colors.text, flex: 1, fontSize: 13, lineHeight: 18 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start' },

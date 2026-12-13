@@ -2,7 +2,7 @@
 import { createPaperState, MAX_PAPER_ORDERS, MAX_SEEN_IDS } from './paper';
 import { BOUNDS, DEFAULT_LIMITS } from './risk';
 import { SIGNAL_ID_RE } from './signals';
-import { PAPER_ASSETS, PaperAsset, PaperOrder, PaperOrderStatus, PaperState, RiskLimits } from './types';
+import { ORDER_VENUES, OrderVenue, PAPER_ASSETS, PaperAsset, PaperOrder, PaperOrderStatus, PaperState, RiskLimits } from './types';
 
 export const PAPER_STORAGE_KEY = 'pockettrader:kraken-paper:v1';
 const MAX_JSON_BYTES = 600_000;
@@ -55,6 +55,9 @@ function cleanOrder(v: unknown): PaperOrder | undefined {
     const n = finite(v[k]);
     if (n != null && n >= 0 && n < 1e12) o[k] = n;
   }
+  if (ORDER_VENUES.includes(v.venue as OrderVenue)) o.venue = v.venue as OrderVenue;
+  const txid = text(v.txid, 120);
+  if (txid) o.txid = txid;
   if (status === 'executed' && (o.fillPrice == null || o.volume == null || o.costEur == null || o.decidedAt == null)) return undefined;
   return o;
 }

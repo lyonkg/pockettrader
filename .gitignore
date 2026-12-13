@@ -50,3 +50,7 @@ downloads/*.txt
 desktop/node_modules/
 desktop/out/
 desktop/www/
+
+# Kraken bridge server (secrets + runtime state)
+server/.env
+server/data/
