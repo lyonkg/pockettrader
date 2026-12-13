@@ -9,7 +9,15 @@
       "price": 44669.8,
       "reason": "TEST de bout en bout PocketTrader 1.2.0 (signal factice, ne pas suivre)",
       "test": true
+    },
+    {
+      "id": "cqw-20261213052324-STRK",
+      "ts": "2026-12-13T05:23:24.631Z",
+      "asset": "STRK",
+      "side": "buy",
+      "price": 0.0343,
+      "reason": "Seuil d'entrée 0.0375 USD touché le 12 déc. à 15h59 (relevé à 0.03739 USD)"
     }
   ],
-  "updatedAt": "2026-12-09T11:45:45.778Z"
+  "updatedAt": "2026-12-13T05:23:24.635Z"
 }
