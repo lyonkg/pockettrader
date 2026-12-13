@@ -63,7 +63,7 @@ Le modèle est `server/launchd/com.lyonkg.pockettrader-bridge.plist` (installé 
 ## 3. Connecter PocketTrader
 
 ### Sur le Mac
-1. Ouvrez https://lyonkg.github.io/pockettrader/ dans **Chrome** (Safari sur Mac peut bloquer l'appel d'une page https vers `http://127.0.0.1` ; dans ce cas utilisez Chrome ou l'URL https du tunnel ci-dessous).
+1. Ouvrez https://lyonkg.github.io/pockettrader/ dans **Chrome**. Au premier test, Chrome affiche « lyonkg.github.io souhaite accéder aux appareils de votre réseau local » : cliquez **Autoriser** (sinon la connexion apparaît **HORS LIGNE**). Safari sur Mac bloque l'appel d'une page https vers `http://127.0.0.1` : avec Safari, ou si vous avez refusé l'autorisation dans Chrome, utilisez l'URL **https** du tunnel ci-dessous (elle marche partout, Mac comme iPhone).
 2. Onglet **Ordres réels** → carte **Serveur Kraken local** : adresse `http://127.0.0.1:8787`, collez le **Jeton du serveur local**, **Enregistrer**, puis **Tester la connexion**.
 3. Vous voyez : **CONNECTÉ**, mode du serveur (`paper`/`live`), clés Kraken configurées ou non, solde EUR Kraken.
 
