@@ -100,6 +100,7 @@ Dans PocketTrader sur l'iPhone : **Ordres réels** → adresse = l'URL `https://
 | `POST /order` | Bearer | `{ asset: "BTC"|"ALGO"|"STRK"|"NEAR", side: "buy"|"sell", amountEur, ordertype?: "market"|"limit", limitPrice?, validateOnly?, signalId? }` |
 | `POST /kill-switch` | Bearer | `{ active: true|false }` ; live + clés : `CancelAll` |
 | `GET /prices` | Bearer | prix EUR : BTC, ALGO, STRK, NEAR via Kraken `/0/public/Ticker` ; CKB via CoinGecko, marqué `source: "coingecko"`, `krakenListed: false`, `tradable: false` |
+| `GET /stocks` | Bearer | cotations d’actions US et Europe en lecture seule (`?symbols=AAPL,MC.PA` facultatif), `tradable: false`. `STOCKS_PROVIDER` = `yahoo` (défaut, sans clé), `mock`, `alphavantage` ou `finnhub` (`STOCKS_API_KEY` dans `server/.env`). Repli sur la dernière valeur ou sur `mock` en cas d’erreur. `POST /order` refuse les symboles d’actions (`stock_not_tradable`). Voir le README. |
 
 Signature Kraken : `API-Sign = base64(HMAC-SHA512(uriPath + SHA256(nonce + postData), base64Decode(secret)))`, nonce en millisecondes strictement croissant (testé contre l'exemple officiel Kraken).
 

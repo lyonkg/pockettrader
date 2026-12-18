@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { configErrors, krakenConfigured, loadConfig } from './config.mjs';
 import { createKrakenClient, KrakenError, PAIRS } from './krakenClient.mjs';
 import { createPriceService } from './prices.mjs';
+import { createStockService, parseWatchlist } from './stocks.mjs';
 import { audit, checkOrder, dayKey, loadState, saveState, usageForDay, volumeFor } from './risk.mjs';
 
 const MAX_BODY = 10_000;
@@ -55,6 +56,13 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
   };
   const authFails = [];
   const prices = createPriceService({ kraken: client, coingeckoUrl: cfg.coingeckoUrl, now });
+  const stocks = createStockService({
+    provider: cfg.stocksProvider,
+    apiKey: cfg.stocksApiKey,
+    watchlist: parseWatchlist(cfg.stocksWatchlist),
+    cacheMs: cfg.stocksCacheSec ? cfg.stocksCacheSec * 1000 : undefined,
+    now,
+  });
 
   /** HTTP status + code + French message for an error coming from Kraken (never contains secrets). */
   function krakenFailure(e) {
@@ -320,11 +328,11 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
     }
     try {
       if (path === '/' && req.method === 'GET') {
-        return send(res, 200, { ok: true, name: 'pockettrader-kraken-bridge', version: cfg.version, endpoints: ['GET /health', 'GET /balance', 'GET /orders', 'GET /prices', 'POST /order', 'POST /kill-switch'] });
+        return send(res, 200, { ok: true, name: 'pockettrader-kraken-bridge', version: cfg.version, endpoints: ['GET /health', 'GET /balance', 'GET /orders', 'GET /prices', 'GET /stocks', 'POST /order', 'POST /kill-switch'] });
       }
       if (isHealth && req.method === 'GET') return send(res, 200, health());
 
-      const routes = { 'GET /balance': 1, 'GET /orders': 1, 'GET /prices': 1, 'POST /order': 1, 'POST /kill-switch': 1 };
+      const routes = { 'GET /balance': 1, 'GET /orders': 1, 'GET /prices': 1, 'GET /stocks': 1, 'POST /order': 1, 'POST /kill-switch': 1 };
       const key = req.method + ' ' + path;
       if (!routes[key]) return send(res, 404, { ok: false, error: 'Route inconnue' });
 
@@ -341,9 +349,15 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
       if (key === 'GET /balance') r = await balance();
       else if (key === 'GET /orders') r = await orders();
       else if (key === 'GET /prices') r = await prices.get();
+      else if (key === 'GET /stocks') r = await stocks.get(url.searchParams.get('symbols'));
       else {
         const body = await readJson(req);
-        r = key === 'POST /order' ? await serial(() => placeOrder(body)) : await serial(() => killSwitch(body));
+        if (key === 'POST /order' && (stocks.isStockSymbol(body.asset) || stocks.isStockSymbol(body.pair) || stocks.isStockSymbol(body.symbol))) {
+          // Stocks are display-only: never forwarded to the Kraken order path.
+          r = { status: 422, body: { ok: false, code: 'stock_not_tradable', error: 'Actions en lecture seule : aucun ordre sur actions n’est possible via ce serveur' } };
+        } else {
+          r = key === 'POST /order' ? await serial(() => placeOrder(body)) : await serial(() => killSwitch(body));
+        }
       }
       log(key + ' -> ' + r.status);
       return send(res, r.status, r.body);

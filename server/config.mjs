@@ -74,6 +74,11 @@ export function loadConfig(env) {
     dataDir: String(e.BRIDGE_DATA_DIR || join(SERVER_DIR, 'data')),
     krakenBaseUrl: String(e.KRAKEN_BASE_URL || 'https://api.kraken.com').replace(/\/+$/, ''),
     coingeckoUrl: String(e.COINGECKO_BASE_URL || 'https://api.coingecko.com/api/v3/simple/price').replace(/\/+$/, ''),
+    // Read-only stock quotes (GET /stocks). Key stays server-side.
+    stocksProvider: String(e.STOCKS_PROVIDER || 'yahoo').trim().toLowerCase(),
+    stocksApiKey: String(e['STOCKS_API_KEY'] || '').trim(),
+    stocksWatchlist: String(e.STOCKS_WATCHLIST || '').trim(),
+    stocksCacheSec: e.STOCKS_CACHE_SEC === undefined || e.STOCKS_CACHE_SEC === '' ? undefined : num(e.STOCKS_CACHE_SEC, 60, 5, 24 * 3600),
   };
   if (cfg.maxOrderEur > cfg.maxDailyEur) cfg.maxOrderEur = cfg.maxDailyEur;
   return cfg;

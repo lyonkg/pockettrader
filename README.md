@@ -125,6 +125,30 @@ En `BRIDGE_MODE=paper` (défaut), aucun ordre réel n'est envoyé : le serveur s
 
 Les messages sont en français et ne contiennent jamais les clés. Les appels publics de prix sont espacés (1 s minimum), mis en cache 5 s, et réessayés avec attente croissante en cas de limite de requêtes. Les appels privés, dont les ordres, ne sont **jamais** renvoyés automatiquement, pour éviter un ordre en double. Le 401 « Jeton du serveur local » de l'app ne concerne que `BRIDGE_TOKEN`.
 
+## 🇫🇷 Cotations d'actions (États-Unis et Europe) — lecture seule
+
+Le serveur passerelle (`server/`) fournit aussi des **cotations d'actions en lecture seule** via `GET /stocks` (même jeton `BRIDGE_TOKEN` que les autres routes). C'est uniquement pour l'affichage et la liste de suivi : **aucun ordre sur actions n'est possible**, chaque cotation porte `tradable: false`, et `POST /order` refuse tout symbole d'action (`stock_not_tradable`). Les achats/ventes crypto Kraken et les limites de risque ne changent pas.
+
+**Fournisseur choisi : Yahoo Finance (API chart v8), sans clé.** Il couvre gratuitement les actions américaines (AAPL, MSFT, NVDA, AMZN, GOOGL, TSLA) et européennes (ASML.AS, MC.PA, SAP.DE, NESN.SW en CHF, AIR.PA, TTE.PA), avec la devise et la place de cotation. C'est une source non officielle, comme le repli CoinGecko utilisé pour CKB : si elle échoue (réseau, limite de requêtes), le serveur renvoie la dernière cotation connue (`stale: true`) ou une cotation de démonstration (`source: "mock"`, `mock: true`).
+
+| `STOCKS_PROVIDER` | Clé | Usage |
+|---|---|---|
+| `yahoo` (défaut) | aucune | cotations réelles différées, US + Europe |
+| `mock` | aucune | démonstration hors ligne, déterministe |
+| `alphavantage` | `STOCKS_API_KEY` gratuite | offre gratuite ~25 appels/jour → cache long (30 min) |
+| `finnhub` | `STOCKS_API_KEY` gratuite | surtout actions US en offre gratuite |
+
+**Passer à une clé (fournisseur payant ou à clé)** : dans `server/.env` uniquement (jamais dans l'app, le dépôt ou une variable `EXPO_PUBLIC_*`) :
+
+```bash
+STOCKS_PROVIDER=alphavantage   # ou finnhub
+STOCKS_API_KEY=votre_cle
+# STOCKS_WATCHLIST=AAPL,MSFT,MC.PA   # facultatif
+# STOCKS_CACHE_SEC=1800             # facultatif
+```
+
+Puis relancez `npm run server`. Test : `curl -H "Authorization: Bearer $BRIDGE_TOKEN" "http://127.0.0.1:8787/stocks?symbols=AAPL,MC.PA"`.
+
 ## 🇫🇷 Nouveau en 1.2.0 : onglet « Ordres réels » — Kraken en mode SIMULÉ
 
 > **Mode papier uniquement : aucun ordre réel, aucun compte Kraken, aucune clé API nécessaires.**
