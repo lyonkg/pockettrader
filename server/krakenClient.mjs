@@ -9,6 +9,8 @@ export const PAIRS = {
   BTC: { asset: 'BTC', pair: 'XXBTZEUR', tickerKey: 'XXBTZEUR', orderMin: 0.00006, lotDecimals: 8, priceDecimals: 1 },
   ALGO: { asset: 'ALGO', pair: 'ALGOEUR', tickerKey: 'ALGOEUR', orderMin: 41, lotDecimals: 8, priceDecimals: 5 },
   STRK: { asset: 'STRK', pair: 'STRKEUR', tickerKey: 'STRKEUR', orderMin: 200, lotDecimals: 5, priceDecimals: 5 },
+  // Kraken /0/public/AssetPairs NEAREUR (Dec 2026): ordermin 1, lot_decimals 8, pair_decimals 4.
+  NEAR: { asset: 'NEAR', pair: 'NEAREUR', tickerKey: 'NEAREUR', orderMin: 1, lotDecimals: 8, priceDecimals: 4 },
 };
 export const ALLOWED_PAIRS = Object.values(PAIRS).map((p) => p.pair);
 

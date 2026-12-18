@@ -45,3 +45,15 @@ describe('signal validation', () => {
     expect(parseFeed('nope', NOW).signals).toHaveLength(0);
   });
 });
+
+describe('NEAR support', () => {
+  it('accepts NEAR signals (incl. NEAR/EUR) and still ignores CKB', () => {
+    expect(normalizeAsset('NEAR')).toBe('NEAR');
+    expect(normalizeAsset('NEAR/EUR')).toBe('NEAR');
+    expect(normalizeAsset('nearusd')).toBe('NEAR');
+    expect(normalizeAsset('CKB')).toBeUndefined();
+    const r = validateSignal({ ...good, id: 'cqw-near-1', asset: 'NEAR', side: 'sell', price: 2.2, reason: 'Seuil de sortie NEAR' }, NOW);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.signal.asset).toBe('NEAR');
+  });
+});

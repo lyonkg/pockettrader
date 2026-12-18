@@ -317,3 +317,27 @@ describe('no token configured', () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 });
+
+describe('NEAR support in the bridge', () => {
+  test('resolves NEAR / NEAREUR / NEAR/EUR, keeps CKB rejected', () => {
+    assert.equal(resolveAsset('NEAR'), 'NEAR');
+    assert.equal(resolveAsset('NEAREUR'), 'NEAR');
+    assert.equal(resolveAsset('NEAR/EUR'), 'NEAR');
+    assert.equal(resolveAsset('CKB'), null);
+    assert.equal(resolveAsset('CKBEUR'), null);
+  });
+  test('NEAR orders use pair NEAREUR with Kraken minimum 1 NEAR', () => {
+    const r = checkOrder({ asset: 'NEAR', side: 'buy', amountEur: 20 }, { limits: LIMITS, orders: [], killSwitchActive: false, now: Date.now() });
+    if (r.ok) assert.equal(r.pair, 'NEAREUR');
+    else assert.fail(JSON.stringify(r));
+  });
+  test('old server state without NEAR loads with NEAR holding 0', () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'pt-near-'));
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(dataDir, 'state.json'), JSON.stringify({ version: 1, killSwitch: { active: false }, paper: { cashEur: 950, holdings: { BTC: 0.001, ALGO: 0, STRK: 5 } }, orders: [], audit: [] }));
+    const st = loadState({ dataDir, paperStartEur: 1000 });
+    assert.equal(st.paper.cashEur, 950);
+    assert.deepEqual(st.paper.holdings, { BTC: 0.001, ALGO: 0, STRK: 5, NEAR: 0 });
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+});

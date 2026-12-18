@@ -1,7 +1,7 @@
 /** Kraken paper-trading (SIMULÉ) domain types. No secrets, no real orders. */
 
-export type PaperAsset = 'STRK' | 'ALGO' | 'BTC';
-export const PAPER_ASSETS: PaperAsset[] = ['STRK', 'ALGO', 'BTC'];
+export type PaperAsset = 'STRK' | 'ALGO' | 'BTC' | 'NEAR';
+export const PAPER_ASSETS: PaperAsset[] = ['STRK', 'ALGO', 'BTC', 'NEAR'];
 
 export type SignalSide = 'buy' | 'sell';
 
@@ -32,6 +32,8 @@ export const PAIRS: Record<PaperAsset, PairInfo> = {
   STRK: { asset: 'STRK', pair: 'STRKEUR', tickerKey: 'STRKEUR', orderMin: 200, lotDecimals: 5, coingeckoId: 'starknet', name: 'Starknet' },
   ALGO: { asset: 'ALGO', pair: 'ALGOEUR', tickerKey: 'ALGOEUR', orderMin: 41, lotDecimals: 8, coingeckoId: 'algorand', name: 'Algorand' },
   BTC: { asset: 'BTC', pair: 'XBTEUR', tickerKey: 'XXBTZEUR', orderMin: 0.00006, lotDecimals: 8, coingeckoId: 'bitcoin', name: 'Bitcoin' },
+  // Kraken /0/public/AssetPairs NEAREUR (Dec 2026): ordermin 1, lot_decimals 8, pair_decimals 4, status online.
+  NEAR: { asset: 'NEAR', pair: 'NEAREUR', tickerKey: 'NEAREUR', orderMin: 1, lotDecimals: 8, coingeckoId: 'near', name: 'NEAR Protocol' },
 };
 
 export type PriceSource = 'kraken' | 'coingecko' | 'mock';

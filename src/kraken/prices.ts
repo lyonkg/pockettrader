@@ -3,7 +3,7 @@ import { COINGECKO_EUR_URL, KRAKEN_TICKER_URL, NET_TIMEOUT_MS } from './config';
 import { PAIRS, PAPER_ASSETS, PaperAsset, PaperPrices } from './types';
 
 /** Rough EUR reference prices used only when every network source fails (Dec 2026). */
-export const MOCK_EUR: Record<PaperAsset, number> = { STRK: 0.039, ALGO: 0.087, BTC: 44800 };
+export const MOCK_EUR: Record<PaperAsset, number> = { STRK: 0.039, ALGO: 0.087, BTC: 44800, NEAR: 2.1 };
 
 type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 

@@ -129,3 +129,33 @@ describe('Kraken ticker parsing', () => {
     expect(parseKrakenTicker({ error: ['EGeneral'] }, NOW)).toEqual({});
   });
 });
+
+describe('NEAR in paper trading', () => {
+  const nearPrices: PaperPrices = { ...prices, NEAR: { price: 2.1, ask: 2.101, bid: 2.099, source: 'kraken', at: NOW } };
+  it('loads saved state written before NEAR existed (no NEAR holding) and keeps its orders', () => {
+    const legacy = {
+      version: 1, cashEur: 900, holdings: { STRK: 100, ALGO: 0, BTC: 0.001 },
+      orders: [{ id: 'po-a', signalId: 'a', asset: 'BTC', side: 'buy', status: 'executed', signalPrice: 44800, amountEur: 20, reason: '', createdAt: NOW, decidedAt: NOW, fillPrice: 44820, volume: 0.000446, costEur: 20, feeEur: 0.05 }],
+      limits: {}, killSwitch: { active: false }, mode: 'manual', seenSignalIds: ['a'],
+    };
+    const p = parsePaperState(JSON.stringify(legacy));
+    expect(p.cashEur).toBe(900);
+    expect(p.holdings).toEqual({ STRK: 100, ALGO: 0, BTC: 0.001, NEAR: 0 });
+    expect(p.orders).toHaveLength(1);
+    expect(p.seenSignalIds).toContain('a');
+  });
+  it('buys NEAR on the simulated wallet and values it', () => {
+    let s = createPaperState();
+    expect(s.holdings.NEAR).toBe(0);
+    s = ingestSignals(s, [sig('near-buy', { asset: 'NEAR', price: 2.1 })], NOW).state;
+    const r = acceptOrder(s, 'po-near-buy', nearPrices, NOW);
+    expect(r.order?.status).toBe('executed');
+    expect(r.state.holdings.NEAR).toBeGreaterThan(8);
+    const v = valuePaper(r.state, nearPrices);
+    expect(v.positions.map((p) => p.asset)).toContain('NEAR');
+  });
+  it('reads the Kraken NEAREUR ticker', () => {
+    const p = parseKrakenTicker({ error: [], result: { NEAREUR: { a: ['2.1031'], b: ['2.1021'], c: ['2.1059'] } } }, NOW);
+    expect(p.NEAR).toMatchObject({ price: 2.1059, ask: 2.1031, bid: 2.1021 });
+  });
+});

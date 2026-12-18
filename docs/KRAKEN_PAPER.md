@@ -3,7 +3,7 @@
 > **SIMULÉ uniquement.** Aucun ordre réel, aucun compte Kraken, aucune clé API. Les prix viennent de l'API publique Kraken ;
 > l'exécution est simulée dans l'appli (frais 0,26 % comme `kraken paper`).
 
-Décisions validées par l'utilisateur : exchange **Kraken** · paires **STRK/EUR, ALGO/EUR, XBT(BTC)/EUR** (CKB abandonné : non coté sur Kraken) ·
+Décisions validées par l'utilisateur : exchange **Kraken** · paires **STRK/EUR, ALGO/EUR, XBT(BTC)/EUR, NEAR/EUR** (CKB abandonné : non coté sur Kraken) ·
 **20 € max par ordre** · **50 € max par jour** · **confirmation manuelle** de chaque ordre.
 
 ## Architecture
@@ -26,7 +26,7 @@ PocketTrader (PWA / iPhone / Mac) ── lit le flux toutes les 60 s ──▶ v
 |---|---|
 | `src/kraken/types.ts` | Types, paires Kraken (minimums de volume issus de `kraken pairs`) |
 | `src/kraken/risk.ts` | Contrôles pré-trade purs : arrêt d'urgence, max/ordre, plafond/jour, ordres/jour, délai par actif, écart de prix, minimum Kraken |
-| `src/kraken/signals.ts` | Validation stricte des signaux (actifs STRK/ALGO/BTC, CKB et inconnus ignorés, horodatage ≤ 24 h, texte nettoyé) |
+| `src/kraken/signals.ts` | Validation stricte des signaux (actifs STRK/ALGO/BTC/NEAR, CKB et inconnus ignorés, horodatage ≤ 24 h, texte nettoyé) |
 | `src/kraken/paper.ts` | Moteur papier pur : signaux → ordres en attente, acceptation, refus, arrêt d'urgence, valorisation |
 | `src/kraken/persist.ts` | Chargement strict et tolérant aux migrations (clé `pockettrader:kraken-paper:v1`) ; arrêt d'urgence « fail-safe » |
 | `src/kraken/prices.ts` | Prix EUR Kraken → CoinGecko → statique ; lecture du flux |
@@ -64,7 +64,7 @@ Un ordre n'est jamais exécuté à un prix « simulé » (si Kraken et CoinGecko
 ```
 
 - `id` : `[A-Za-z0-9._:-]{1,64}`, unique (sert au dédoublonnage) · `ts` : ISO 8601 ou epoch (s ou ms), ≤ 24 h, pas dans le futur (> 10 min)
-- `asset` : `STRK` | `ALGO` | `BTC` (`XBT`, `BTC/EUR`… acceptés). **CKB et tout autre actif sont ignorés.**
+- `asset` : `STRK` | `ALGO` | `BTC` | `NEAR` (`XBT`, `BTC/EUR`, `NEAR/EUR`… acceptés). **CKB et tout autre actif sont ignorés.**
 - `side` : `buy` | `sell` · `price` : prix de référence en EUR · `reason` : texte (≤ 200 caractères)
 - `amountEur` (optionnel, plafonné) · `test` (optionnel, affiche un badge TEST)
 
@@ -112,3 +112,9 @@ Cet espace est indépendant du solde affiché dans l'appli (qui est local à cha
 5. Le mode automatique ne sera envisagé qu'après cette étape.
 
 Aucune clé ne doit jamais être mise dans l'appli, le dépôt, ou une variable `EXPO_PUBLIC_*` (l'export web le refuse).
+
+## NEAR (ajouté le 18/12/2026)
+
+NEAR est pris en charge comme STRK et ALGO, en **mode simulé** : signaux NEAR du flux, ordres en attente dans l'onglet Ordres réels, paire Kraken `NEAREUR` (minimum 1 NEAR, 8 décimales). Crypto Quantum Watch prévoit des ventes simulées aux seuils de sortie 2,36 / 2,40 / 2,64 USD et une règle « tout sortir » si la protection post-quantique de NEAR n'est pas active au 31/03/2027. Ces règles sont appliquées par Crypto Quantum Watch, pas par PocketTrader. Le prix du signal est en EUR. CKB reste refusé. Les états enregistrés avant NEAR se chargent toujours (position NEAR à 0).
+
+Test sans publication : `node scripts/push-signal.mjs --asset NEAR --side sell --price 2.20 --reason "Test" --test --dry-run`

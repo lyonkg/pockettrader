@@ -5,7 +5,7 @@
  * Les clés Kraken restent sur ce serveur (server/.env). La PWA ne connaît qu'un jeton
  * local (BRIDGE_TOKEN) et ne voit jamais les clés. Toutes les limites de risque sont
  * ré-appliquées ici : 20 €/ordre, 50 €/jour, 5 ordres/jour, 15 min par actif,
- * paires XXBTZEUR / ALGOEUR / STRKEUR uniquement (CKB refusé), arrêt d'urgence persistant.
+ * paires XXBTZEUR / ALGOEUR / STRKEUR / NEAREUR uniquement (CKB refusé), arrêt d'urgence persistant.
  *
  *   npm run server                     # démarre sur http://127.0.0.1:8787 (BRIDGE_MODE=paper par défaut)
  *   node server/index.mjs --gen-token  # génère un BRIDGE_TOKEN aléatoire

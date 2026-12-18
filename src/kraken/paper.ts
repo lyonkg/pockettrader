@@ -12,7 +12,7 @@ export function createPaperState(cash = PAPER_START_EUR): PaperState {
   return {
     version: 1,
     cashEur: cash,
-    holdings: { STRK: 0, ALGO: 0, BTC: 0 },
+    holdings: { STRK: 0, ALGO: 0, BTC: 0, NEAR: 0 },
     orders: [],
     limits: { ...DEFAULT_LIMITS },
     killSwitch: { active: false },

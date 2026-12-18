@@ -15,11 +15,11 @@ export function dayKey(ts) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
-/** Normalise an asset or pair name to an allowed asset ('BTC' | 'ALGO' | 'STRK') or null. */
+/** Normalise an asset or pair name to an allowed asset ('BTC' | 'ALGO' | 'STRK' | 'NEAR') or null. */
 export function resolveAsset(v) {
   const s = String(v || '').trim().toUpperCase().replace(/[\/\s-]/g, '');
   if (!s || s.includes('CKB')) return null;
-  const map = { BTC: 'BTC', XBT: 'BTC', XBTEUR: 'BTC', XXBTZEUR: 'BTC', BTCEUR: 'BTC', ALGO: 'ALGO', ALGOEUR: 'ALGO', STRK: 'STRK', STRKEUR: 'STRK' };
+  const map = { BTC: 'BTC', XBT: 'BTC', XBTEUR: 'BTC', XXBTZEUR: 'BTC', BTCEUR: 'BTC', ALGO: 'ALGO', ALGOEUR: 'ALGO', STRK: 'STRK', STRKEUR: 'STRK', NEAR: 'NEAR', NEAREUR: 'NEAR' };
   return map[s] || null;
 }
 
@@ -28,7 +28,7 @@ export function createInitialState(cfg, now = Date.now()) {
     version: 1,
     createdAt: now,
     killSwitch: { active: false },
-    paper: { cashEur: cfg.paperStartEur ?? 1000, holdings: { BTC: 0, ALGO: 0, STRK: 0 } },
+    paper: { cashEur: cfg.paperStartEur ?? 1000, holdings: { BTC: 0, ALGO: 0, STRK: 0, NEAR: 0 } },
     orders: [],
     audit: [],
   };
@@ -94,7 +94,7 @@ export function checkOrder(input, ctx) {
   const raw = String(input.asset || input.pair || '');
   if (/CKB/i.test(raw)) return { ok: false, code: 'pair_not_allowed', reason: 'CKB refusé : non coté sur Kraken / non autorisé' };
   const asset = resolveAsset(raw);
-  if (!asset) return { ok: false, code: 'pair_not_allowed', reason: 'Paire non autorisée (seulement XXBTZEUR, ALGOEUR, STRKEUR)' };
+  if (!asset) return { ok: false, code: 'pair_not_allowed', reason: 'Paire non autorisée (seulement XXBTZEUR, ALGOEUR, STRKEUR, NEAREUR)' };
   if (input.side !== 'buy' && input.side !== 'sell') return { ok: false, code: 'invalid', reason: 'Sens invalide (buy ou sell)' };
   const amount = Number(input.amountEur);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, code: 'invalid', reason: 'Montant invalide' };

@@ -31,7 +31,7 @@ Older mirrors (may expire):
 - **Commutateur Mode Simulé / Mode Réel (Serveur Kraken)** dans l'onglet **Ordres réels**, badges **SIMULÉ** / **RÉEL (SERVEUR KRAKEN)**.
 - **Serveur passerelle local** (`server/`, Node.js sans dépendance) : vos clés Kraken Pro restent dans `server/.env` sur votre Mac ; l'app n'a qu'un **jeton local** (« Jeton du serveur local — jamais vos clés Kraken »).
 - **Tester la connexion** : état connecté/hors ligne, mode du serveur (`paper`/`live`), clés configurées, solde EUR Kraken.
-- Limites ré-appliquées côté serveur : 20 €/ordre, 50 €/jour, 5 ordres/jour, 15 min/actif, paires XXBTZEUR / ALGOEUR / STRKEUR (CKB refusé), arrêt d'urgence (+ `CancelAll` Kraken en live), journal d'audit.
+- Limites ré-appliquées côté serveur : 20 €/ordre, 50 €/jour, 5 ordres/jour, 15 min/actif, paires XXBTZEUR / ALGOEUR / STRKEUR / NEAREUR (CKB refusé), arrêt d'urgence (+ `CancelAll` Kraken en live), journal d'audit.
 - Test sans risque : `BRIDGE_MODE=paper` (défaut) et `validateOnly` (Kraken `validate=true`) avant `BRIDGE_MODE=live`.
 
 **Démarrage rapide (Mac)** :
@@ -59,7 +59,7 @@ L'intégration Kraken passe **uniquement par le serveur passerelle local** (`ser
 | Soldes du compte | `POST /0/private/Balance` | `GET /balance` |
 | Ordres d'achat / vente (marché ou limite) | `POST /0/private/AddOrder` (`validate=true` pour un essai sans ordre) | `POST /order` |
 | Annulation de tous les ordres (arrêt d'urgence) | `POST /0/private/CancelAll` | `POST /kill-switch` |
-| Prix BTC, ALGO, STRK en EUR | `GET /0/public/Ticker` | `GET /prices` |
+| Prix BTC, ALGO, STRK, NEAR en EUR | `GET /0/public/Ticker` | `GET /prices` |
 | Prix CKB (indicatif, CoinGecko) | *CKB n'est pas coté sur Kraken* | `GET /prices` (champ `source: "coingecko"`, `tradable: false`) |
 
 Toutes les routes sauf `GET /health` exigent `Authorization: Bearer <BRIDGE_TOKEN>`.
@@ -130,8 +130,8 @@ Les messages sont en français et ne contiennent jamais les clés. Les appels pu
 > **Mode papier uniquement : aucun ordre réel, aucun compte Kraken, aucune clé API nécessaires.**
 
 - **Onglet « Ordres réels »** (badge **SIMULÉ · KRAKEN**) : signaux de *Crypto Quantum Watch* en attente de confirmation, ordres exécutés (simulés) et ordres refusés / bloqués avec leur motif.
-- **Paires Kraken** : STRK/EUR, ALGO/EUR, XBT(BTC)/EUR. CKB est ignoré (non coté sur Kraken).
-- **Solde simulé** : 1 000 € de départ, positions STRK / ALGO / BTC valorisées aux prix publics Kraken (repli CoinGecko EUR, puis valeurs fixes hors ligne). Frais simulés 0,26 %.
+- **Paires Kraken** : STRK/EUR, ALGO/EUR, XBT(BTC)/EUR, NEAR/EUR (`NEAREUR`, minimum 1 NEAR). CKB est ignoré (non coté sur Kraken).
+- **Solde simulé** : 1 000 € de départ, positions STRK / ALGO / BTC / NEAR valorisées aux prix publics Kraken (repli CoinGecko EUR, puis valeurs fixes hors ligne). Frais simulés 0,26 %.
 - **Limites** : 20 € max par ordre, 50 € max par jour, 5 ordres/jour, 15 min entre deux ordres sur un même actif, 2 % d'écart max entre prix du signal et prix Kraken. Baisser est libre ; relever au-delà de 20 €/50 € demande une confirmation explicite.
 - **Arrêt d'urgence** : un appui stoppe toute exécution, annule les ordres en attente et bloque les nouveaux signaux ; il reste actif (même après rechargement) jusqu'au réarmement manuel.
 - **Confirmation manuelle** par défaut ; le mode automatique est verrouillé dans cette version.

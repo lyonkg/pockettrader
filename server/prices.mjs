@@ -1,6 +1,6 @@
 /**
  * GET /prices — EUR prices for the watchlist assets.
- * BTC, ALGO, STRK: Kraken public Ticker (/0/public/Ticker).
+ * BTC, ALGO, STRK, NEAR: Kraken public Ticker (/0/public/Ticker).
  * CKB: NOT listed on Kraken (checked against /0/public/AssetPairs) → optional CoinGecko EUR price,
  *      clearly labelled as non-Kraken and not tradable. No key is ever used here.
  */

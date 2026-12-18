@@ -12,7 +12,7 @@
  */
 import { execFileSync } from 'node:child_process';
 
-const ASSETS = ['STRK', 'ALGO', 'BTC'];
+const ASSETS = ['STRK', 'ALGO', 'BTC', 'NEAR'];
 const ID_RE = /^[A-Za-z0-9._:-]{1,64}$/;
 const KEEP = 100;
 const MAX_AGE_MS = 7 * 24 * 3600_000;
@@ -104,7 +104,7 @@ function main() {
   const repo = a.repo || 'lyonkg/pockettrader';
   const branch = a.branch || 'signals';
   if (a.help || a.h) {
-    console.log('Usage: node scripts/push-signal.mjs --asset STRK|ALGO|BTC --side buy|sell --price <EUR> --reason "..." [--id ID] [--amount EUR] [--test] [--dry-run]');
+    console.log('Usage: node scripts/push-signal.mjs --asset STRK|ALGO|BTC|NEAR --side buy|sell --price <EUR> --reason "..." [--id ID] [--amount EUR] [--test] [--dry-run]');
     console.log('       node scripts/push-signal.mjs --list | --clear-tests');
     return;
   }

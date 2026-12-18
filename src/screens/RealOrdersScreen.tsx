@@ -353,7 +353,7 @@ export default function RealOrdersScreen() {
         <Row label="Dernière lecture" value={fmtTime(k.feed.lastOk)} />
         <Row label="Signaux valides / ignorés" value={`${k.feed.received} / ${k.feed.ignored}`} />
         {k.feed.error ? <Text style={styles.reason}>Flux injoignable : {k.feed.error}</Text> : null}
-        <Text style={styles.muted}>STRK, ALGO, BTC (paires EUR Kraken). CKB et actifs inconnus ignorés. Lecture toutes les 60 s.</Text>
+        <Text style={styles.muted}>STRK, ALGO, BTC, NEAR (paires EUR Kraken). CKB et actifs inconnus ignorés. Lecture toutes les 60 s.</Text>
       </Card>
 
       <Text style={styles.section}>En attente de confirmation ({pending.length})</Text>

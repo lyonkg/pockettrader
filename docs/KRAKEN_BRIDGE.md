@@ -10,7 +10,7 @@ iPhone / Mac (PWA PocketTrader)  ──HTTPS/HTTP + jeton local──▶  Serveu
 - **Kraken Pro et Kraken classique utilisent la même API Spot REST** (`https://api.kraken.com`) et les mêmes clés API.
 - Les clés Kraken restent **uniquement** dans `server/.env` sur votre Mac (ignoré par git).
 - L'app ne connaît que l'**URL du serveur** et un **jeton local** (`BRIDGE_TOKEN`), qui n'est pas une clé Kraken.
-- Le serveur ré-applique toutes les limites : **20 € max par ordre, 50 € max par jour, 5 ordres/jour, 15 min entre deux ordres sur un même actif**, paires **XXBTZEUR, ALGOEUR, STRKEUR** uniquement (**CKB refusé**), arrêt d'urgence persistant, journal d'audit quotidien dans `server/data/state.json`.
+- Le serveur ré-applique toutes les limites : **20 € max par ordre, 50 € max par jour, 5 ordres/jour, 15 min entre deux ordres sur un même actif**, paires **XXBTZEUR, ALGOEUR, STRKEUR, NEAREUR** uniquement (**CKB refusé**), arrêt d'urgence persistant, journal d'audit quotidien dans `server/data/state.json`.
 - Par défaut tout reste **simulé** : l'app est en **Mode Simulé** et le serveur en `BRIDGE_MODE=paper`.
 
 ## 1. Créer la clé API sur Kraken Pro
@@ -97,9 +97,9 @@ Dans PocketTrader sur l'iPhone : **Ordres réels** → adresse = l'URL `https://
 | `GET /health` | non (CORS) | `{ ok, version, mode, krakenConfigured, killSwitch, limits, dailySpentEur, dailyOrdersCount, serverTime }` — aucun secret |
 | `GET /balance` | Bearer | live : `/0/private/Balance` ; paper : solde simulé (+ solde Kraken réel en lecture si clés) |
 | `GET /orders` | Bearer | ordres du serveur + ordres ouverts Kraken (live) |
-| `POST /order` | Bearer | `{ asset: "BTC"|"ALGO"|"STRK", side: "buy"|"sell", amountEur, ordertype?: "market"|"limit", limitPrice?, validateOnly?, signalId? }` |
+| `POST /order` | Bearer | `{ asset: "BTC"|"ALGO"|"STRK"|"NEAR", side: "buy"|"sell", amountEur, ordertype?: "market"|"limit", limitPrice?, validateOnly?, signalId? }` |
 | `POST /kill-switch` | Bearer | `{ active: true|false }` ; live + clés : `CancelAll` |
-| `GET /prices` | Bearer | prix EUR : BTC, ALGO, STRK via Kraken `/0/public/Ticker` ; CKB via CoinGecko, marqué `source: "coingecko"`, `krakenListed: false`, `tradable: false` |
+| `GET /prices` | Bearer | prix EUR : BTC, ALGO, STRK, NEAR via Kraken `/0/public/Ticker` ; CKB via CoinGecko, marqué `source: "coingecko"`, `krakenListed: false`, `tradable: false` |
 
 Signature Kraken : `API-Sign = base64(HMAC-SHA512(uriPath + SHA256(nonce + postData), base64Decode(secret)))`, nonce en millisecondes strictement croissant (testé contre l'exemple officiel Kraken).
 
@@ -112,7 +112,7 @@ Le serveur refuse de démarrer en `live` sans clés ni jeton. Tests : `npm run t
 - **HORS LIGNE** : le serveur tourne-t-il ? `curl http://127.0.0.1:8787/health` ; sur iPhone, utilisez l'URL **https** du tunnel.
 - **Jeton refusé** : recollez `BRIDGE_TOKEN` exactement (sans espace).
 - **EAPI:Invalid key / Invalid signature** : clé ou clé privée mal copiée. **EGeneral:Permission denied** : permission manquante sur Kraken. **EAPI:Invalid nonce** : une autre application utilise la même clé ; créez une clé dédiée.
-- **Volume < minimum Kraken** : STRK demande ~200 STRK et ALGO ~41 ALGO minimum ; un ordre de quelques euros peut être trop petit.
+- **Volume < minimum Kraken** : STRK demande ~200 STRK et ALGO ~41 ALGO minimum (NEAR : 1 NEAR minimum) ; un ordre de quelques euros peut être trop petit.
 
 ## Erreurs Kraken
 
