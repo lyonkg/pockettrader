@@ -132,7 +132,10 @@ export async function bridgeRequest(
   }
   if (!res.ok || !json || json.ok === false) {
     const msg = json && typeof json.error === 'string' ? json.error : 'Erreur HTTP ' + res.status;
-    if (res.status === 401) throw new BridgeError('Jeton refusé par le serveur : vérifiez le « Jeton du serveur local ».', 401, 'unauthorized');
+    // 401 = bridge token refused, unless the server reports a Kraken key problem (kraken_invalid_key / kraken_invalid_signature).
+    const krakenCode = json && typeof json.code === 'string' && json.code.startsWith('kraken_');
+    if (res.status === 401 && !krakenCode) throw new BridgeError('Jeton refusé par le serveur : vérifiez le « Jeton du serveur local ».', 401, 'unauthorized');
+    if (krakenCode) throw new BridgeError(msg, res.status, json.code);
     throw new BridgeError(msg, res.status, json && json.code);
   }
   return json;

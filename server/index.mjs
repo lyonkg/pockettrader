@@ -15,6 +15,7 @@ import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { configErrors, krakenConfigured, loadConfig } from './config.mjs';
 import { createKrakenClient, KrakenError, PAIRS } from './krakenClient.mjs';
+import { createPriceService } from './prices.mjs';
 import { audit, checkOrder, dayKey, loadState, saveState, usageForDay, volumeFor } from './risk.mjs';
 
 const MAX_BODY = 10_000;
@@ -53,6 +54,14 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
     return p;
   };
   const authFails = [];
+  const prices = createPriceService({ kraken: client, coingeckoUrl: cfg.coingeckoUrl, now });
+
+  /** HTTP status + code + French message for an error coming from Kraken (never contains secrets). */
+  function krakenFailure(e) {
+    const code = (e && e.code) || 'kraken_error';
+    const status = e && Number.isInteger(e.status) ? e.status : 502;
+    return { status, code, error: e && e.message ? e.message : String(e) };
+  }
 
   function cors(req, res, any) {
     const origin = String(req.headers.origin || '').replace(/\/+$/, '');
@@ -139,8 +148,10 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
           out.balances = r;
         }
       } catch (e) {
-        out.krakenError = e.message;
-        if (cfg.mode === 'live') return { status: 502, body: { ok: false, mode: cfg.mode, error: e.message } };
+        const f = krakenFailure(e);
+        out.krakenError = f.error;
+        out.krakenErrorCode = f.code;
+        if (cfg.mode === 'live') return { status: f.status, body: { ok: false, mode: cfg.mode, code: f.code, error: f.error } };
       }
     }
     return { status: 200, body: out };
@@ -154,6 +165,7 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
         body.krakenOpenOrders = r && r.open ? r.open : {};
       } catch (e) {
         body.krakenError = e.message;
+        body.krakenErrorCode = e && e.code ? e.code : 'kraken_error';
       }
     }
     return { status: 200, body };
@@ -187,7 +199,8 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
     try {
       price = ordertype === 'limit' ? round(Number(input.limitPrice), PAIRS[asset].priceDecimals) : await priceFor(asset, side);
     } catch (e) {
-      return { status: 502, body: { ok: false, code: 'no_price', error: e.message } };
+      const f = krakenFailure(e);
+      return { status: f.status, body: { ok: false, code: 'no_price', krakenCode: f.code, error: f.error } };
     }
     const vol = volumeFor(asset, amountEur, price);
     if (vol.belowMin || vol.volume <= 0) {
@@ -209,10 +222,11 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
       } catch (e) {
         audit(state, 'order_validate_failed', { id, asset, amountEur, error: e.message }, ts);
         save();
-        return { status: 502, body: { ok: false, code: 'kraken_validate', error: e.message } };
+        const f = krakenFailure(e);
+        return { status: f.status, body: { ok: false, code: 'kraken_validate', krakenCode: f.code, error: f.error } };
       }
     } else if (cfg.mode === 'live') {
-      return { status: 503, body: { ok: false, code: 'not_configured', error: 'Clés Kraken non configurées sur le serveur' } };
+      return { status: 503, body: { ok: false, code: 'not_configured', error: 'Clés Kraken non configurées sur le serveur (KRAKEN_API_KEY / KRAKEN_API_SECRET dans server/.env)' } };
     }
 
     if (validateOnly) {
@@ -261,7 +275,8 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
       state.orders.push({ ...order, status: 'failed', error: e.message });
       audit(state, 'order_live_failed', { id, asset, amountEur, error: e.message }, ts);
       save();
-      return { status: 502, body: { ok: false, code: 'kraken_order', error: e.message } };
+      const f = krakenFailure(e);
+      return { status: f.status, body: { ok: false, code: 'kraken_order', krakenCode: f.code, error: f.error } };
     }
   }
 
@@ -277,6 +292,7 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
           out.cancelled = Number(r && r.count) || 0;
         } catch (e) {
           out.cancelError = e.message;
+          out.cancelErrorCode = e && e.code ? e.code : 'kraken_error';
         }
       }
     } else {
@@ -304,11 +320,11 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
     }
     try {
       if (path === '/' && req.method === 'GET') {
-        return send(res, 200, { ok: true, name: 'pockettrader-kraken-bridge', version: cfg.version, endpoints: ['GET /health', 'GET /balance', 'GET /orders', 'POST /order', 'POST /kill-switch'] });
+        return send(res, 200, { ok: true, name: 'pockettrader-kraken-bridge', version: cfg.version, endpoints: ['GET /health', 'GET /balance', 'GET /orders', 'GET /prices', 'POST /order', 'POST /kill-switch'] });
       }
       if (isHealth && req.method === 'GET') return send(res, 200, health());
 
-      const routes = { 'GET /balance': 1, 'GET /orders': 1, 'POST /order': 1, 'POST /kill-switch': 1 };
+      const routes = { 'GET /balance': 1, 'GET /orders': 1, 'GET /prices': 1, 'POST /order': 1, 'POST /kill-switch': 1 };
       const key = req.method + ' ' + path;
       if (!routes[key]) return send(res, 404, { ok: false, error: 'Route inconnue' });
 
@@ -324,6 +340,7 @@ export function createBridgeServer({ cfg, kraken, now = () => Date.now(), persis
       let r;
       if (key === 'GET /balance') r = await balance();
       else if (key === 'GET /orders') r = await orders();
+      else if (key === 'GET /prices') r = await prices.get();
       else {
         const body = await readJson(req);
         r = key === 'POST /order' ? await serial(() => placeOrder(body)) : await serial(() => killSwitch(body));

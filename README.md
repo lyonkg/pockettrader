@@ -49,6 +49,82 @@ iPhone : `cloudflared tunnel --url http://127.0.0.1:8787` puis collez l'URL `htt
 
 *English summary:* v1.3.0 adds an optional zero-dependency local Kraken bridge server (`server/`, `npm run server`) holding the Kraken API keys on the user's Mac, with server-side risk limits, kill switch and audit log, plus a Simulé / Réel switch in the app. Default stays simulated.
 
+## 🇫🇷 Connexion à l'API Kraken (clés API, soldes, ordres, prix)
+
+L'intégration Kraken passe **uniquement par le serveur passerelle local** (`server/`, Node.js sans dépendance). Les clés Kraken ne sont **jamais** dans l'application, ni dans le dépôt, ni dans une variable `EXPO_PUBLIC_*` : l'export web refuse d'ailleurs toute variable `EXPO_PUBLIC_*KEY`.
+
+| Besoin | API REST Kraken | Route du serveur |
+|---|---|---|
+| Authentification clé + clé privée (HMAC-SHA512, nonce croissant) | `/0/private/*` | — |
+| Soldes du compte | `POST /0/private/Balance` | `GET /balance` |
+| Ordres d'achat / vente (marché ou limite) | `POST /0/private/AddOrder` (`validate=true` pour un essai sans ordre) | `POST /order` |
+| Annulation de tous les ordres (arrêt d'urgence) | `POST /0/private/CancelAll` | `POST /kill-switch` |
+| Prix BTC, ALGO, STRK en EUR | `GET /0/public/Ticker` | `GET /prices` |
+| Prix CKB (indicatif, CoinGecko) | *CKB n'est pas coté sur Kraken* | `GET /prices` (champ `source: "coingecko"`, `tradable: false`) |
+
+Toutes les routes sauf `GET /health` exigent `Authorization: Bearer <BRIDGE_TOKEN>`.
+
+### 1. Obtenir les clés API sur Kraken Pro
+
+1. Connectez-vous sur Kraken Pro et ouvrez **https://pro.kraken.com/app/settings/api** (profil → **Settings** → **API**), puis **Create API key**.
+2. Nom : `PocketTrader bridge`.
+3. Cochez **uniquement** ces permissions :
+   - **Query Funds** (lire les soldes)
+   - **Query Open Orders & Trades**
+   - **Query Closed Orders & Trades**
+   - **Create & Modify Orders** (passer des ordres)
+   - **Cancel/Close Orders** (annuler des ordres)
+4. Ne cochez **JAMAIS** **Withdraw Funds** : le serveur n'a aucune fonction de retrait.
+5. Si possible, activez la liste blanche d'IP avec l'IP publique de votre connexion.
+6. Copiez la **clé API** et la **clé privée** (la clé privée n'est affichée qu'une seule fois).
+
+### 2. Coller les clés dans `server/.env` (jamais ailleurs)
+
+```bash
+cd ~/pockettrader
+cp server/.env.example server/.env      # si server/.env n'existe pas encore
+chmod 600 server/.env
+node server/index.mjs --gen-token      # copiez le jeton affiché dans BRIDGE_TOKEN
+open -e server/.env
+```
+
+Dans `server/.env` :
+
+```ini
+BRIDGE_MODE=paper            # laissez paper pour les premiers essais
+BRIDGE_TOKEN=...             # jeton local collé dans l'app (pas une clé Kraken)
+KRAKEN_API_KEY=...           # clé API Kraken
+KRAKEN_API_SECRET=...        # clé privée Kraken
+```
+
+Les variables d'environnement du même nom sont aussi acceptées et ont priorité sur le fichier. `server/.env` est ignoré par git.
+
+### 3. Tester en paper, puis passer en réel
+
+```bash
+npm run server
+curl http://127.0.0.1:8787/health                                   # krakenConfigured: true
+curl -H "Authorization: Bearer VOTRE_JETON" http://127.0.0.1:8787/balance
+curl -H "Authorization: Bearer VOTRE_JETON" http://127.0.0.1:8787/prices
+curl -X POST http://127.0.0.1:8787/order -H "Authorization: Bearer VOTRE_JETON" -H "Content-Type: application/json" \
+  -d '{"asset":"BTC","side":"buy","amountEur":10,"validateOnly":true}'   # vérifié par Kraken, rien n'est passé
+```
+
+En `BRIDGE_MODE=paper` (défaut), aucun ordre réel n'est envoyé : le serveur simule l'exécution et, si les clés sont présentes, lit le solde et fait vérifier chaque ordre par Kraken (`validate=true`). Ne passez à `BRIDGE_MODE=live` qu'après ces tests. Les limites restent appliquées : 20 €/ordre, 50 €/jour, 5 ordres/jour, 15 min par actif, BTC / ALGO / STRK uniquement.
+
+### 4. Erreurs Kraken : codes renvoyés par le serveur
+
+| Erreur Kraken | `code` | HTTP | Que faire |
+|---|---|---|---|
+| `EAPI:Invalid key` | `kraken_invalid_key` | 401 | Vérifier `KRAKEN_API_KEY` dans `server/.env` |
+| `EAPI:Invalid signature` | `kraken_invalid_signature` | 401 | Vérifier `KRAKEN_API_SECRET` (clé privée mal copiée) |
+| `EGeneral:Permission denied` | `kraken_permission_denied` | 403 | Ajouter la permission manquante sur la clé |
+| `EAPI:Invalid nonce` | `kraken_invalid_nonce` | 409 | Créer une clé dédiée à PocketTrader |
+| `EAPI:Rate limit exceeded`, `EOrder:Rate limit exceeded`, HTTP 429 | `kraken_rate_limited` | 429 | Patienter quelques secondes |
+| `EOrder:Insufficient funds` | `kraken_insufficient_funds` | 422 | Solde Kraken insuffisant |
+
+Les messages sont en français et ne contiennent jamais les clés. Les appels publics de prix sont espacés (1 s minimum), mis en cache 5 s, et réessayés avec attente croissante en cas de limite de requêtes. Les appels privés, dont les ordres, ne sont **jamais** renvoyés automatiquement, pour éviter un ordre en double. Le 401 « Jeton du serveur local » de l'app ne concerne que `BRIDGE_TOKEN`.
+
 ## 🇫🇷 Nouveau en 1.2.0 : onglet « Ordres réels » — Kraken en mode SIMULÉ
 
 > **Mode papier uniquement : aucun ordre réel, aucun compte Kraken, aucune clé API nécessaires.**

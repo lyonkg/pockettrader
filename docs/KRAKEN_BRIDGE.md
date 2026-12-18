@@ -15,7 +15,7 @@ iPhone / Mac (PWA PocketTrader)  ──HTTPS/HTTP + jeton local──▶  Serveu
 
 ## 1. Créer la clé API sur Kraken Pro
 
-1. Ouvrez https://www.kraken.com/u/security/api (Kraken Pro → icône profil → **Settings** → **API** → **Create API key**).
+1. Ouvrez https://pro.kraken.com/app/settings/api (Kraken Pro → icône profil → **Settings** → **API** → **Create API key**).
 2. Nom : `PocketTrader bridge`.
 3. Cochez **uniquement** :
    - **Query Funds**
@@ -99,6 +99,7 @@ Dans PocketTrader sur l'iPhone : **Ordres réels** → adresse = l'URL `https://
 | `GET /orders` | Bearer | ordres du serveur + ordres ouverts Kraken (live) |
 | `POST /order` | Bearer | `{ asset: "BTC"|"ALGO"|"STRK", side: "buy"|"sell", amountEur, ordertype?: "market"|"limit", limitPrice?, validateOnly?, signalId? }` |
 | `POST /kill-switch` | Bearer | `{ active: true|false }` ; live + clés : `CancelAll` |
+| `GET /prices` | Bearer | prix EUR : BTC, ALGO, STRK via Kraken `/0/public/Ticker` ; CKB via CoinGecko, marqué `source: "coingecko"`, `krakenListed: false`, `tradable: false` |
 
 Signature Kraken : `API-Sign = base64(HMAC-SHA512(uriPath + SHA256(nonce + postData), base64Decode(secret)))`, nonce en millisecondes strictement croissant (testé contre l'exemple officiel Kraken).
 
@@ -112,3 +113,7 @@ Le serveur refuse de démarrer en `live` sans clés ni jeton. Tests : `npm run t
 - **Jeton refusé** : recollez `BRIDGE_TOKEN` exactement (sans espace).
 - **EAPI:Invalid key / Invalid signature** : clé ou clé privée mal copiée. **EGeneral:Permission denied** : permission manquante sur Kraken. **EAPI:Invalid nonce** : une autre application utilise la même clé ; créez une clé dédiée.
 - **Volume < minimum Kraken** : STRK demande ~200 STRK et ALGO ~41 ALGO minimum ; un ordre de quelques euros peut être trop petit.
+
+## Erreurs Kraken
+
+Le serveur traduit les erreurs Kraken en codes stables et messages français (sans jamais renvoyer les clés) : `kraken_invalid_key` et `kraken_invalid_signature` → HTTP 401, `kraken_permission_denied` → 403, `kraken_invalid_nonce` → 409, `kraken_rate_limited` (`EAPI:Rate limit exceeded`, `EOrder:Rate limit exceeded`, HTTP 429) → 429, `kraken_insufficient_funds` → 422, `kraken_unavailable` → 503. Voir le tableau du [README](../README.md#4-erreurs-kraken--codes-renvoyés-par-le-serveur).

@@ -73,6 +73,7 @@ export function loadConfig(env) {
     allowedOrigins: origins.length ? origins : DEFAULT_ALLOWED_ORIGINS,
     dataDir: String(e.BRIDGE_DATA_DIR || join(SERVER_DIR, 'data')),
     krakenBaseUrl: String(e.KRAKEN_BASE_URL || 'https://api.kraken.com').replace(/\/+$/, ''),
+    coingeckoUrl: String(e.COINGECKO_BASE_URL || 'https://api.coingecko.com/api/v3/simple/price').replace(/\/+$/, ''),
   };
   if (cfg.maxOrderEur > cfg.maxDailyEur) cfg.maxOrderEur = cfg.maxDailyEur;
   return cfg;

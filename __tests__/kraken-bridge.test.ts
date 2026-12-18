@@ -53,6 +53,11 @@ describe('bridge client', () => {
     await expect(sendBridgeOrder(S, { asset: 'BTC', side: 'buy', amountEur: 5 }, (() => resp(401, { ok: false })) as any)).rejects.toThrow(/Jeton refusé/);
     await expect(sendBridgeOrder(S, { asset: 'BTC', side: 'buy', amountEur: 50 }, (() => resp(422, { ok: false, code: 'per_order', error: 'trop' })) as any)).rejects.toMatchObject({ status: 422, code: 'per_order' });
   });
+  it('shows the French Kraken message when a 401 comes from a bad Kraken key, not the bridge token', async () => {
+    const body = { ok: false, code: 'kraken_invalid_key', error: 'Clé API Kraken invalide (EAPI:Invalid key)' };
+    await expect(sendBridgeOrder(S, { asset: 'BTC', side: 'buy', amountEur: 5 }, (() => resp(401, body)) as any)).rejects.toMatchObject({ status: 401, code: 'kraken_invalid_key', message: body.error });
+    await expect(sendBridgeOrder(S, { asset: 'BTC', side: 'buy', amountEur: 5 }, (() => resp(429, { ok: false, code: 'kraken_rate_limited', error: 'Limite de requêtes Kraken atteinte' })) as any)).rejects.toThrow(/Limite de requêtes/);
+  });
   it('kill switch posts {active}', async () => {
     let body = '';
     await sendBridgeKillSwitch(S, true, ((u: string, i: any) => { body = i.body; return resp(200, { ok: true, killSwitch: { active: true } }); }) as any);
