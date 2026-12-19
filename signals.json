@@ -16,7 +16,15 @@
       "side": "buy",
       "price": 2.1343,
       "reason": "Entree NEAR : passe sous 2.27 USD puis retournement haussier confirme (bougie 14h UTC cloture 2.2751   2.2381), cours 2.2770 USD"
+    },
+    {
+      "id": "cqw-20261219065647-NEAR",
+      "ts": "2026-12-19T06:56:47.459Z",
+      "asset": "NEAR",
+      "side": "sell",
+      "price": 2.2769,
+      "reason": "Seuil de sortie NEAR 2,40 USD atteint : sortir un deuxième tiers"
     }
   ],
-  "updatedAt": "2026-12-18T15:01:44.718Z"
+  "updatedAt": "2026-12-19T06:56:47.460Z"
 }
